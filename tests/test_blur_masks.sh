@@ -38,10 +38,10 @@ test_blur_inverted_corners_use_outer_arc_and_integer_snapping() {
     qml="$(cat "$BLUR_DIR/BlurInvertedCorners.qml")"
 
     assert_contains "$qml" "wVal.push(1 - Math.sqrt(1 - Math.pow(1 - prev / steps, 2)))" "inverted corners must use prev / steps to reach the full fillet tip"
-    assert_contains "$qml" "Math.floor(bX - ir * getWVal(1))" "left-side inverted strips must floor-snap x"
-    assert_contains "$qml" "bX - Math.floor(bX - ir * getWVal(1))" "left-side inverted strips must meet bX flush"
-    assert_contains "$qml" "Math.floor(bY + bH - ir * getYo(1))" "bottom-side inverted strips must floor-snap y"
-    assert_contains "$qml" "bY + bH - Math.floor(bY + bH - ir * getYo(1))" "bottom-side inverted strips must meet bY + bH flush"
+    assert_contains "$qml" "Math.floor(root.bX - root.ir * root.strips.wVal[strip])" "left-side inverted strips must floor-snap x"
+    assert_contains "$qml" "root.bX - Math.floor(root.bX - root.ir * root.strips.wVal[strip])" "left-side inverted strips must meet root.bX flush"
+    assert_contains "$qml" "Math.floor(root.bY + root.bH - root.ir * root.strips.yo[strip])" "bottom-side inverted strips must floor-snap y"
+    assert_contains "$qml" "root.bY + root.bH - Math.floor(root.bY + root.bH - root.ir * root.strips.yo[strip])" "bottom-side inverted strips must meet root.bY + root.bH flush"
 }
 
 test_blur_mask_wires_inverted_corners() {
