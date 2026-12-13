@@ -943,252 +943,263 @@ StyledWindow {
     }
 
     Config.screen: screen.name
-    BackgroundEffect.blurRegion: Region {
-        Region { x: -10; y: -10; width: 1; height: 1 }
-        Region {
-            x: root.edgeThicknessLeft
-            y: root.edgeThicknessTop
-            width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: root.width - root.edgeThicknessRight - root.borderRounding
-            y: root.edgeThicknessTop
-            width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: root.edgeThicknessLeft
-            y: root.height - root.edgeThicknessBottom - root.borderRounding
-            width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: root.width - root.edgeThicknessRight - root.borderRounding
-            y: root.height - root.edgeThicknessBottom - root.borderRounding
-            width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
-            intersection: Intersection.Combine
-        }
-        // Cut 2px into the border at each corner so the arc's anti-aliased edge
-        // blends against the unblurred backdrop instead of tracing the blur
-        // region's whole-pixel steps. The bands follow so the cut cannot notch them.
-        BlurCorners {
-            intersection: Intersection.Subtract
-            vAnchor: "none"
-            hAnchor: "none"
-            blurQuality: borderBlurSettings.blurQuality
-            inLeft: root.edgeThicknessLeft + root.borderRounding
-            inRight: root.width - root.edgeThicknessRight - root.borderRounding
-            inTop: root.edgeThicknessTop + root.borderRounding
-            inBottom: root.height - root.edgeThicknessBottom - root.borderRounding
-            rTop: !bar.isIsland ? root.borderRounding + 2 : 0
-            rBottom: !bar.isIsland ? root.borderRounding + 2 : 0
-            rLeft: !bar.isIsland ? root.borderRounding + 2 : 0
-            rRight: !bar.isIsland ? root.borderRounding + 2 : 0
-        }
-        Region {
-            x: 0; y: 0
-            width: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessLeft : 0
-            height: root.height
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: root.width - root.edgeThicknessRight; y: 0
-            width: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessRight : 0
-            height: root.height
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: 0; y: 0
-            width: root.width
-            height: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessTop : 0
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: 0; y: root.height - root.edgeThicknessBottom
-            width: root.width
-            height: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessBottom : 0
-            intersection: Intersection.Combine
-        }
-        BlurMask {
-            target: bar
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: bar.vAnchor
-            hAnchor: bar.hAnchor
-        }
-        BlurMask {
-            target: dockPanel
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: dockPanel.vAnchor
-            hAnchor: dockPanel.hAnchor
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-        }
-        BlurMask {
-            target: panels.sidebar
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.sidebar.vAnchor
-            hAnchor: panels.sidebar.hAnchor
-            offsetScale: panels.sidebar.offsetScale
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: sidebarBg.deformMatrix
-        }
-        BlurMask {
-            target: panels.notifications
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.notifications.vAnchor
-            hAnchor: panels.notifications.hAnchor
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: notifsBg.deformMatrix
-        }
-        BlurMask {
-            target: panels.osdWrapper
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.osdWrapper.vAnchor
-            hAnchor: panels.osdWrapper.hAnchor
-            offsetScale: panels.osd.offsetScale
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: osdBg.deformMatrix
-        }
-        BlurMask {
-            target: panels.sessionWrapper
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.sessionWrapper.vAnchor
-            hAnchor: panels.sessionWrapper.hAnchor
-            offsetScale: panels.session.offsetScale
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: sessionBg.deformMatrix
-        }
-        BlurMask {
-            target: panels.launcher
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.launcher.vAnchor
-            hAnchor: panels.launcher.hAnchor
-            offsetScale: panels.launcher.offsetScale
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: launcherBg.deformMatrix
-        }
-        BlurMask {
-            target: panels.dashboard
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.dashboard.vAnchor
-            hAnchor: panels.dashboard.hAnchor
-            offsetScale: panels.dashboard.offsetScale
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: dashBg.deformMatrix
-        }
-        BlurMask {
-            readonly property real trayInset: popoutBg.isFloatingTray ? ((panels.popouts.current?.popoutMargin ?? Tokens.padding.small) * (panels.popouts.current?.scaleOffset ?? 1)) : 0
-            readonly property real trayAnimScale: Math.max(0.01, 1 - panels.popoutsWrapper.offsetScale)
-            readonly property real trayHInset: popoutBg.isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayInset / trayAnimScale : trayInset) : 0
-            readonly property real trayVInset: popoutBg.isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayInset : trayInset / trayAnimScale) : 0
+    // Keep the off-screen sentinel when blur is disabled. An empty region can
+    // request whole-window blur, and each screen's full mask has 16k+ strips.
+    BackgroundEffect.blurRegion: blurLoader.item ?? disabledBlur
+    property Region disabledBlur: Region { x: -10; y: -10; width: 1; height: 1 }
 
-            target: panels.popoutsWrapper
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop + trayVInset - (popoutBg.connectedToSidebar ? Tokens.spacing.extraLarge + 10 + Tokens.rounding.extraLarge : 0)
-            blurOffsetBottom: root.blurOffsetBottom + trayVInset
-            blurOffsetLeft: root.blurOffsetLeft + trayHInset
-            blurOffsetRight: root.blurOffsetRight + trayHInset
-            vAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.vAnchor
-            hAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.hAnchor
-            offsetScale: panels.popoutsWrapper.offsetScale
-            radius: Surface.panelRounding
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: popoutBg.deformMatrix
-        }
-        BlurMask {
-            target: panels.utilities
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.utilities.vAnchor
-            hAnchor: panels.utilities.hAnchor
-            offsetScale: panels.utilities.offsetScale
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
-            deformMatrix: utilsBg.deformMatrix
-        }
-        BlurMask {
-            target: desktopContextMenu.visible ? desktopContextMenu.backgroundItem : null
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft + 1
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: desktopContextMenu.backgroundItem.vAnchor
-            hAnchor: desktopContextMenu.backgroundItem.hAnchor
-            offsetScale: desktopContextMenu.backgroundItem.offsetScale
-            radius: Surface.panelRounding
-            deformMatrix: contextMenuBg.deformMatrix
-        }
-        BlurMask {
-            target: (visibilities.overview && !GlobalConfig.overview.disableWallpaperBlur) ? panels.overview : null
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: "both"
-            hAnchor: "both"
-        }
-        BlurMask {
-            target: desktopContextMenu.visible && (desktopContextMenu.submenuOpen || desktopContextMenu.submenuPanel.hScale > 0) ? desktopContextMenu.submenuPanel : null
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: desktopContextMenu.submenuPanel.vAnchor
-            hAnchor: desktopContextMenu.submenuPanel.hAnchor
-            radius: Surface.panelRounding
-            deformMatrix: contextSubmenuBg.deformMatrix
-        }
-        BlurMask {
-            target: (panels.floatingOsd.active && panels.floatingOsd.contentLoader.item && panels.floatingOsd.contentLoader.scale > 0.001) ? panels.floatingOsd.panelItem : null
-            contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: "none"
-            hAnchor: "none"
-            offsetScale: panels.floatingOsd.offsetScale
+    LazyLoader {
+        id: blurLoader
+
+        active: GlobalConfig.appearance.blur
+
+        Region {
+            Region { x: -10; y: -10; width: 1; height: 1 }
+            Region {
+                x: root.edgeThicknessLeft
+                y: root.edgeThicknessTop
+                width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                intersection: Intersection.Combine
+            }
+            Region {
+                x: root.width - root.edgeThicknessRight - root.borderRounding
+                y: root.edgeThicknessTop
+                width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                intersection: Intersection.Combine
+            }
+            Region {
+                x: root.edgeThicknessLeft
+                y: root.height - root.edgeThicknessBottom - root.borderRounding
+                width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                intersection: Intersection.Combine
+            }
+            Region {
+                x: root.width - root.edgeThicknessRight - root.borderRounding
+                y: root.height - root.edgeThicknessBottom - root.borderRounding
+                width: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                height: (!bar.isIsland && GlobalConfig.appearance.blur && GlobalConfig.appearance.blurMask) ? root.borderRounding : 0
+                intersection: Intersection.Combine
+            }
+            // Cut 2px into the border at each corner so the arc's anti-aliased edge
+            // blends against the unblurred backdrop instead of tracing the blur
+            // region's whole-pixel steps. The bands follow so the cut cannot notch them.
+            BlurCorners {
+                intersection: Intersection.Subtract
+                vAnchor: "none"
+                hAnchor: "none"
+                blurQuality: borderBlurSettings.blurQuality
+                inLeft: root.edgeThicknessLeft + root.borderRounding
+                inRight: root.width - root.edgeThicknessRight - root.borderRounding
+                inTop: root.edgeThicknessTop + root.borderRounding
+                inBottom: root.height - root.edgeThicknessBottom - root.borderRounding
+                rTop: !bar.isIsland ? root.borderRounding + 2 : 0
+                rBottom: !bar.isIsland ? root.borderRounding + 2 : 0
+                rLeft: !bar.isIsland ? root.borderRounding + 2 : 0
+                rRight: !bar.isIsland ? root.borderRounding + 2 : 0
+            }
+            Region {
+                x: 0; y: 0
+                width: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessLeft : 0
+                height: root.height
+                intersection: Intersection.Combine
+            }
+            Region {
+                x: root.width - root.edgeThicknessRight; y: 0
+                width: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessRight : 0
+                height: root.height
+                intersection: Intersection.Combine
+            }
+            Region {
+                x: 0; y: 0
+                width: root.width
+                height: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessTop : 0
+                intersection: Intersection.Combine
+            }
+            Region {
+                x: 0; y: root.height - root.edgeThicknessBottom
+                width: root.width
+                height: (!bar.isIsland && GlobalConfig.appearance.blur) ? root.edgeThicknessBottom : 0
+                intersection: Intersection.Combine
+            }
+            BlurMask {
+                target: bar
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: bar.vAnchor
+                hAnchor: bar.hAnchor
+            }
+            BlurMask {
+                target: dockPanel
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: dockPanel.vAnchor
+                hAnchor: dockPanel.hAnchor
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+            }
+            BlurMask {
+                target: panels.sidebar
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.sidebar.vAnchor
+                hAnchor: panels.sidebar.hAnchor
+                offsetScale: panels.sidebar.offsetScale
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: sidebarBg.deformMatrix
+            }
+            BlurMask {
+                target: panels.notifications
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.notifications.vAnchor
+                hAnchor: panels.notifications.hAnchor
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: notifsBg.deformMatrix
+            }
+            BlurMask {
+                target: panels.osdWrapper
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.osdWrapper.vAnchor
+                hAnchor: panels.osdWrapper.hAnchor
+                offsetScale: panels.osd.offsetScale
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: osdBg.deformMatrix
+            }
+            BlurMask {
+                target: panels.sessionWrapper
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.sessionWrapper.vAnchor
+                hAnchor: panels.sessionWrapper.hAnchor
+                offsetScale: panels.session.offsetScale
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: sessionBg.deformMatrix
+            }
+            BlurMask {
+                target: panels.launcher
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.launcher.vAnchor
+                hAnchor: panels.launcher.hAnchor
+                offsetScale: panels.launcher.offsetScale
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: launcherBg.deformMatrix
+            }
+            BlurMask {
+                target: panels.dashboard
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.dashboard.vAnchor
+                hAnchor: panels.dashboard.hAnchor
+                offsetScale: panels.dashboard.offsetScale
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: dashBg.deformMatrix
+            }
+            BlurMask {
+                readonly property real trayInset: popoutBg.isFloatingTray ? ((panels.popouts.current?.popoutMargin ?? Tokens.padding.small) * (panels.popouts.current?.scaleOffset ?? 1)) : 0
+                readonly property real trayAnimScale: Math.max(0.01, 1 - panels.popoutsWrapper.offsetScale)
+                readonly property real trayHInset: popoutBg.isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayInset / trayAnimScale : trayInset) : 0
+                readonly property real trayVInset: popoutBg.isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayInset : trayInset / trayAnimScale) : 0
+
+                target: panels.popoutsWrapper
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop + trayVInset - (popoutBg.connectedToSidebar ? Tokens.spacing.extraLarge + 10 + Tokens.rounding.extraLarge : 0)
+                blurOffsetBottom: root.blurOffsetBottom + trayVInset
+                blurOffsetLeft: root.blurOffsetLeft + trayHInset
+                blurOffsetRight: root.blurOffsetRight + trayHInset
+                vAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.vAnchor
+                hAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.hAnchor
+                offsetScale: panels.popoutsWrapper.offsetScale
+                radius: Surface.panelRounding
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: popoutBg.deformMatrix
+            }
+            BlurMask {
+                target: panels.utilities
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: panels.utilities.vAnchor
+                hAnchor: panels.utilities.hAnchor
+                offsetScale: panels.utilities.offsetScale
+                invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+                deformMatrix: utilsBg.deformMatrix
+            }
+            BlurMask {
+                target: desktopContextMenu.visible ? desktopContextMenu.backgroundItem : null
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft + 1
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: desktopContextMenu.backgroundItem.vAnchor
+                hAnchor: desktopContextMenu.backgroundItem.hAnchor
+                offsetScale: desktopContextMenu.backgroundItem.offsetScale
+                radius: Surface.panelRounding
+                deformMatrix: contextMenuBg.deformMatrix
+            }
+            BlurMask {
+                target: (visibilities.overview && !GlobalConfig.overview.disableWallpaperBlur) ? panels.overview : null
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: "both"
+                hAnchor: "both"
+            }
+            BlurMask {
+                target: desktopContextMenu.visible && (desktopContextMenu.submenuOpen || desktopContextMenu.submenuPanel.hScale > 0) ? desktopContextMenu.submenuPanel : null
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: desktopContextMenu.submenuPanel.vAnchor
+                hAnchor: desktopContextMenu.submenuPanel.hAnchor
+                radius: Surface.panelRounding
+                deformMatrix: contextSubmenuBg.deformMatrix
+            }
+            BlurMask {
+                target: (panels.floatingOsd.active && panels.floatingOsd.contentLoader.item && panels.floatingOsd.contentLoader.scale > 0.001) ? panels.floatingOsd.panelItem : null
+                contentItem: root.contentItem
+                blurOffsetTop: root.blurOffsetTop
+                blurOffsetBottom: root.blurOffsetBottom
+                blurOffsetLeft: root.blurOffsetLeft
+                blurOffsetRight: root.blurOffsetRight
+                vAnchor: "none"
+                hAnchor: "none"
+                offsetScale: panels.floatingOsd.offsetScale
+            }
         }
     }
 
