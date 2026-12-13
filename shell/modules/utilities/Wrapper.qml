@@ -91,28 +91,23 @@ Item {
         Anim {}
     }
 
+    property bool keepAlive: false
+    Timer {
+        running: root.keepAlive && !root.shouldBeActive && !root.visible
+            && !root.props.quickShareDeviceSelectorOpen && !root.props.quickShareConfirmDeletePath
+            && !root.props.recordingConfirmDelete
+        interval: 30000
+        onTriggered: root.keepAlive = false
+    }
+
     Loader {
         id: content
 
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: root.panelInset
-        asynchronous: true
-        active: true
-        onStatusChanged: {
-            if (status === Loader.Error) {
-                if (asynchronous) {
-                    console.error("[Preload Failsafe] Utilities failed to load asynchronously. Retrying synchronously...");
-                    active = false;
-                    asynchronous = false;
-                    Qt.callLater(() => { active = true; });
-                } else {
-                    console.error("[Preload Failsafe] Utilities failed to load synchronously! Giving up.");
-                }
-            } else if (status === Loader.Ready) {
-                console.log("[Preload] Utilities loaded successfully.");
-            }
-        }
+        active: root.shouldBeActive || root.visible || root.keepAlive
+        onLoaded: root.keepAlive = true
         sourceComponent: Content {
             implicitWidth: root.implicitWidth - root.totalPadding
             props: root.props

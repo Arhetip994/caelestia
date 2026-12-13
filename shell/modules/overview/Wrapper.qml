@@ -16,11 +16,6 @@ Item {
     readonly property bool shouldBeActive: visibilities.overview
     property var windowGrid: content.item ? content.item.windowGrid : null
 
-    onShouldBeActiveChanged: {
-        if (shouldBeActive)
-            keepAlive = true;
-    }
-
     width: root.panels ? root.panels.parent.width : parent.width
     height: root.panels ? root.panels.parent.height : parent.height
     x: root.panels ? -root.panels.leftMargin : 0
@@ -32,21 +27,26 @@ Item {
         NumberAnimation { duration: root.animConfig ? root.animConfig.gridDuration : 1500; easing.type: root.animConfig ? root.animConfig.easingType : Easing.OutCubic }
     }
     Timer {
-        running: !root.keepAlive && !root.shouldBeActive
-        interval: 3000
-        onTriggered: root.keepAlive = true
+        running: root.keepAlive && !root.shouldBeActive && !root.visible
+        interval: 30000
+        onTriggered: root.keepAlive = false
     }
     Loader {
         id: content
 
         anchors.fill: parent
         active: root.shouldBeActive || root.visible || root.keepAlive
+        onLoaded: {
+            root.keepAlive = true;
+            if (root.shouldBeActive)
+                item.windowGrid.forceActiveFocus();
+        }
         sourceComponent: Component {
             Content {
                 screen: root.screen
                 visibilities: root.visibilities
                 panels: root.panels
-                animConfig: root.animConfig
+                gridOpacity: root.opacity
             }
         }
     }

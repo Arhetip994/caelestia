@@ -32,7 +32,6 @@ Item {
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
     readonly property bool shouldBeActive: visibilities.dashboard && Config.dashboard.enabled && !visibilities.overview
     property real offsetScale: shouldBeActive ? 0 : 1
-    property bool keepAlive: false
 
     readonly property bool hasBarTop: Config.bar.position === "top" && (panels?.bar?.visible ?? true)
     readonly property bool hasDockTop: Config.dockPanel.position === "top" && Config.dockPanel.enabled && (panels?.dockPanel?.visible ?? false)
@@ -57,11 +56,12 @@ Item {
     implicitWidth: content.implicitWidth || 854
     opacity: 1 - offsetScale
 
+    // Start the grace period after the closing animation finishes.
+    property bool keepAlive: false
     Timer {
-        running: Config.dashboard.enabled && !root.keepAlive
-        interval: 2500
-
-        onTriggered: root.keepAlive = true
+        running: root.keepAlive && !root.shouldBeActive && !root.visible
+        interval: 30000
+        onTriggered: root.keepAlive = false
     }
 
     Behavior on offsetScale {
@@ -73,6 +73,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         active: root.shouldBeActive || root.visible || root.keepAlive
+        onLoaded: root.keepAlive = true
         transform: Scale {
             xScale: root.lampScaleX
             origin.x: (content.width || root.implicitWidth) / 2

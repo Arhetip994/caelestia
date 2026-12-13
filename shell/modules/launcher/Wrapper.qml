@@ -23,7 +23,6 @@ Item {
     }
     property real offsetScale: shouldBeActive ? 0 : 1
     property real avatarOpenScale: shouldBeActive ? 1 : 0
-    property bool keepAlive: false
     property bool detached: false
 
     readonly property bool avatarVisible: root.visible && (content.item?.showAvatar ?? false)
@@ -68,11 +67,12 @@ Item {
     opacity: 1 - offsetScale
     Component.onCompleted: Qt.callLater(() => Apps)
 
+    // Keep a recently closed launcher warm on the screen that used it.
+    property bool keepAlive: false
     Timer {
-        running: Config.launcher.enabled && !root.keepAlive
-        interval: 1500
-
-        onTriggered: root.keepAlive = true
+        running: root.keepAlive && !root.shouldBeActive && !root.visible
+        interval: 30000
+        onTriggered: root.keepAlive = false
     }
 
     Behavior on offsetScale {
@@ -94,6 +94,7 @@ Item {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         active: root.shouldBeActive || root.visible || root.keepAlive
+        onLoaded: root.keepAlive = true
         transform: Scale {
             xScale: root.lampScaleX
             origin.x: (content.width || root.implicitWidth) / 2

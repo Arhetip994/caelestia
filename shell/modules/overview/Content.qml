@@ -12,8 +12,8 @@ Item {
     required property ShellScreen screen
     required property DrawerVisibilities visibilities
     required property var panels
-    property var animConfig
     property alias windowGrid: windowGrid
+    required property real gridOpacity
 
     Connections {
         function onOverviewChanged() {
@@ -30,7 +30,8 @@ Item {
         panels: root.panels
         screen: root.screen
         anchors.fill: parent
-        opacity: root.visibilities.overview ? 1 : 0
+        // Follow the wrapper's fade even when created during the opening transition.
+        opacity: root.gridOpacity
         onRequestWindowInfo: client => {
             windowGrid.activeInfoClient = client
             windowInfoOverlay.clientAddress = client.address
@@ -39,8 +40,6 @@ Item {
         onRequestClose: {
             Visibilities.setOverview(false)
         }
-
-        Behavior on opacity { NumberAnimation { duration: root.animConfig ? root.animConfig.gridDuration : 1500; easing.type: root.animConfig ? root.animConfig.easingType : Easing.OutCubic } }
     }
     Shortcut {
         sequence: "Escape"
