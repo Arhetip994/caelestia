@@ -2,7 +2,7 @@
 
 <img src="assets/animatedlogo.svg" width="80" alt="Caelestia logo" />
 
-# caelestia-kde
+# Caelestia KDE · Arhetip994
 
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793d1?logo=arch-linux&logoColor=white&style=for-the-badge&labelColor=101418)](https://archlinux.org)
 [![Fedora](https://img.shields.io/badge/Fedora-51A2DA?logo=fedora&logoColor=white&style=for-the-badge&labelColor=101418)](https://fedoraproject.org)
@@ -13,6 +13,21 @@
 [![Discord](https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge&labelColor=101418)](https://discord.gg/qTkpHrHp5H)
 
 </div>
+
+## Что изменилось в этом форке
+
+Основа — [Caelestia KDE](https://github.com/caelestia-kde/caelestia) 2.8.0.
+
+- Launcher, Dashboard, Overview и Utilities загружаются при открытии и освобождаются через 30 секунд простоя.
+- Карточка памяти показывает пять самых крупных групп процессов по суммарному RSS.
+- Значки рабочего стола расположены плотнее. Основным экраном для них служит DP-3, а при его отключении — первый доступный экран.
+- В Nexus доступны 13 провайдеров текстов песен. Порядок и выбор источников сохраняются в `~/.config/caelestia/lyrics_providers.json`.
+
+Для сборки нужен актуальный стабильный Rust с Cargo. CMake собирает `caelestia-lyrics` вместе с оболочкой.
+При первой сборке Cargo загружает зависимости, включая закреплённую версию [yamusic-md3](https://github.com/Arhetip994/yamusic-md3).
+
+Ветка `main` предназначена для установки, `dev` — для экспериментов, `upstream` хранит исходную версию на момент переноса.
+После включения GitHub Actions [Check upstream](https://github.com/Arhetip994/caelestia/actions/workflows/check-upstream.yml) ежедневно проверяет новые коммиты оригинала и возможные конфликты с `main`. Слияние выполняется вручную.
 
 <!-- markdownlint-disable-next-line MD034 -- a bare URL is what GitHub turns into an inline video player -->
 https://github.com/user-attachments/assets/38b24e7f-fdd9-43db-872b-8c0ac23a44fd
@@ -32,7 +47,9 @@ https://github.com/user-attachments/assets/38b24e7f-fdd9-43db-872b-8c0ac23a44fd
 **Requirements:** Arch-based, Fedora, or Debian/Ubuntu with systemd - KDE Plasma 6 on Wayland, Qt 6.9+
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/caelestia-kde/caelestia/main/install.sh | sh
+git clone --recurse-submodules https://github.com/Arhetip994/caelestia.git ~/caelestia-kde-custom
+cd ~/caelestia-kde-custom
+bash install.sh
 ```
 
 ### Updating
