@@ -1,4 +1,5 @@
 find_package(KF6GlobalAccel REQUIRED)
+find_package(LayerShellQt 6.6 QUIET)
 find_package(KF6Config REQUIRED)
 find_package(KF6NetworkManagerQt REQUIRED)
 find_package(X11 REQUIRED)
@@ -103,6 +104,8 @@ qml_module(caelestia-services
         plasmawindowicon.hpp
         screenedges.cpp
         screenedges.hpp
+        edgezones.cpp
+        edgezones.hpp
         NmQt.cpp
         NmQt.hpp
         HotspotController.cpp
@@ -128,6 +131,11 @@ qml_module(caelestia-services
         caelestia-config
         caelestia-util
 )
+
+if(TARGET LayerShellQt::Interface)
+    target_link_libraries(caelestia-services PRIVATE LayerShellQt::Interface)
+    target_compile_definitions(caelestia-services PRIVATE CAELESTIA_HAVE_LAYER_SHELL_QT)
+endif()
 
 if(KF6Runner_FOUND)
     target_link_libraries(caelestia-services PRIVATE KF6::Runner)

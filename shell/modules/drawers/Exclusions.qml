@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import Caelestia.Services as Services
 import qs.components
 import qs.components.containers
 import qs.services
@@ -70,6 +71,11 @@ Scope {
         restoreMode: Binding.RestoreNone
     }
 
+    Services.EdgeZones {
+        id: zones
+        readonly property bool active: update(root.screen.name, root.leftExclusion, root.topExclusion, root.rightExclusion, root.bottomExclusion)
+    }
+
     ExclusionZone {
         anchors.left: true
         exclusiveZone: root.leftExclusion
@@ -95,6 +101,7 @@ Scope {
     }
 
     component ExclusionZone: StyledWindow {
+        visible: !zones.active && exclusiveZone > 0
         screen: root.screen
         name: "border-exclusion"
         exclusiveZone: Config.border.thickness
