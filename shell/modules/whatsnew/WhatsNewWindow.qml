@@ -395,7 +395,7 @@ FloatingWindow {
                 visible: opacity > 0
                 clip: true
                 spacing: Tokens.spacing.medium
-                model: root.history
+                model: root.visible ? root.history : null
                 currentIndex: -1
                 keyNavigationEnabled: true
                 focus: root.hasAnimated
@@ -676,32 +676,22 @@ FloatingWindow {
                             playing: visible
                         }
 
-                        VideoOutput {
-                            id: vidOut
-
+                        Loader {
                             anchors.fill: parent
                             anchors.margins: Tokens.padding.small
-                            visible: row.expanded && row.hasMedia && root.isVideo(row.entry.mediaUrl)
-                            fillMode: VideoOutput.PreserveAspectFit
-                        }
+                            active: row.expanded && row.hasMedia && root.isVideo(row.entry.mediaUrl)
 
-                        AudioOutput {
-                            id: aOut
+                            sourceComponent: VideoOutput {
+                                id: vidOut
+                                fillMode: VideoOutput.PreserveAspectFit
 
-                            muted: true
-                        }
-
-                        MediaPlayer {
-                            id: mediaPlayer
-
-                            videoOutput: vidOut
-                            audioOutput: aOut
-                            source: vidOut.visible ? entriesModel.mediaSource(row.entry) : ""
-                            loops: MediaPlayer.Infinite
-
-                            onSourceChanged: {
-                                if (vidOut.visible)
-                                    mediaPlayer.play();
+                                MediaPlayer {
+                                    videoOutput: vidOut
+                                    audioOutput: AudioOutput { muted: true }
+                                    source: entriesModel.mediaSource(row.entry)
+                                    loops: MediaPlayer.Infinite
+                                    autoPlay: true
+                                }
                             }
                         }
                     }

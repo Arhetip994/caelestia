@@ -46,15 +46,24 @@ void destroyEntry(const QString& uuid) {
     streams().erase(it);
 }
 
-/// Drops idle streams whose grace period has expired.
-void sweep() {
+void sweep(QTimer* timer) {
     const qint64 now = clock().elapsed();
+    int nextDelay = 0;
     const auto keys = streams().keys();
     for (const QString& uuid : keys) {
         const Entry& entry = streams()[uuid];
-        if (entry.refCount <= 0 && now - entry.releasedAt >= kGraceMs) {
-            destroyEntry(uuid);
+        if (entry.refCount > 0) {
+            continue;
         }
+        const auto remaining = entry.releasedAt + kGraceMs - now;
+        if (remaining <= 0) {
+            destroyEntry(uuid);
+        } else if (!nextDelay || remaining < nextDelay) {
+            nextDelay = static_cast<int>(remaining);
+        }
+    }
+    if (nextDelay) {
+        timer->start(nextDelay);
     }
 }
 
@@ -77,11 +86,11 @@ bool evictOldestIdle() {
 QTimer* sweeper() {
     static QTimer* s_sweeper = [] {
         auto* timer = new QTimer;
-        timer->setInterval(kGraceMs);
-        QObject::connect(timer, &QTimer::timeout, [] {
-            sweep();
+        timer->setSingleShot(true);
+        timer->setTimerType(Qt::PreciseTimer);
+        QObject::connect(timer, &QTimer::timeout, [timer] {
+            sweep(timer);
         });
-        timer->start();
         return timer;
     }();
     return s_sweeper;
@@ -91,7 +100,6 @@ QTimer* sweeper() {
 
 WindowStream::WindowStream(QObject* parent)
     : QObject(parent) {
-    sweeper();
     clock();
 }
 
@@ -173,6 +181,10 @@ void WindowStream::release() {
         if (--it->refCount <= 0) {
             it->refCount = 0;
             it->releasedAt = clock().elapsed();
+            // Later releases must not postpone the earliest pending expiry.
+            if (!sweeper()->isActive()) {
+                sweeper()->start(kGraceMs);
+            }
         }
     }
 
