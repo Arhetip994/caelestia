@@ -470,7 +470,7 @@ Item {
                     model: DelegateModel {
                         id: visualModel
 
-                        model: DockManager.dock(root.screen.name).model
+                        model: root.disabled ? null : DockManager.dock(root.screen.name).model
                         delegate: dockDelegate
                     }
                 }
