@@ -194,7 +194,11 @@ PlasmaWindowManagement::PlasmaWindowManagement(QObject* parent)
     }
 }
 
-PlasmaWindowManagement::~PlasmaWindowManagement() = default;
+PlasmaWindowManagement::~PlasmaWindowManagement() {
+    // Qt can still dispatch queued stacking events after aboutToQuit.
+    if (!s_connectionGone && isInitialized())
+        ::org_kde_plasma_window_management_destroy(object());
+}
 
 void PlasmaWindowManagement::requestStackingOrder() {
     if (!isActive()) {
