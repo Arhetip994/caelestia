@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   version-release:
+    if: github.repository == 'caelestia-kde/caelestia'
     runs-on: ubuntu-latest
     permissions:
       contents: write

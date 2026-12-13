@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   update-submodules:
+    if: github.repository == 'caelestia-kde/caelestia'
     runs-on: ubuntu-latest
     steps:
       - name: Setup GitHub App Authentication

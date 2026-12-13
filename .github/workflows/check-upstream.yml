@@ -1,0 +1,30 @@
+name: Check upstream
+
+on:
+  schedule:
+    - cron: '37 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare main with upstream and check for merge conflicts
+        shell: bash
+        run: |
+          git fetch --no-tags https://github.com/caelestia-kde/caelestia.git main
+          count=$(git rev-list --count HEAD..FETCH_HEAD)
+          echo "Upstream commits missing from main: $count" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$count" != 0 ]]; then
+            git log --oneline -15 HEAD..FETCH_HEAD
+            git merge-tree --write-tree HEAD FETCH_HEAD
+            echo 'Git found no merge conflicts.' >> "$GITHUB_STEP_SUMMARY"
+          fi
