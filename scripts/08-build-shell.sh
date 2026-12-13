@@ -368,6 +368,8 @@ shell_release_tag() {
 # told apart from that release here - version.env still names it - so such a tree
 # is replaced by the release the archive was built from.
 checkout_may_use_prebuilt() {
+    # Upstream binaries lack the extra providers and their QML enum values.
+    [[ ! -f "$BUNDLE_DIR/tools/caelestia-lyrics/Cargo.toml" ]] || return 1
     local head revision
     revision="$(shell_release_tag)"
     [[ -n "$revision" ]] || return 1

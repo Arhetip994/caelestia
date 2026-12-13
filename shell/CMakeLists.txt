@@ -197,6 +197,19 @@ endif()
 
 if("shell" IN_LIST ENABLE_MODULES)
     set(CAELESTIA_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    find_program(CARGO_EXECUTABLE cargo REQUIRED)
+    set(LYRICS_SOURCE "${CAELESTIA_ROOT_DIR}/tools/caelestia-lyrics")
+    set(LYRICS_TARGET "${CMAKE_BINARY_DIR}/cargo")
+    set(LYRICS_FLAGS --release --locked)
+    if(CAELESTIA_OFFLINE)
+        list(APPEND LYRICS_FLAGS --offline)
+    endif()
+    add_custom_target(caelestia-lyrics ALL
+        COMMAND "${CARGO_EXECUTABLE}" build ${LYRICS_FLAGS} --target-dir "${LYRICS_TARGET}"
+        WORKING_DIRECTORY "${LYRICS_SOURCE}"
+        BYPRODUCTS "${LYRICS_TARGET}/release/caelestia-lyrics"
+        VERBATIM)
+    install(PROGRAMS "${LYRICS_TARGET}/release/caelestia-lyrics" DESTINATION "${INSTALL_BINDIR}")
 
     function(caelestia_install_directory)
         install(DIRECTORY ${ARGV} PATTERN ".git*" EXCLUDE)
