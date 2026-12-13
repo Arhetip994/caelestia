@@ -45,6 +45,7 @@ Item {
 
     function startRename(text: string, selectUntil: int): void {
         renaming = true;
+        const renameField = editor.item;
         renameField.text = text;
         if (selectUntil > 0)
             renameField.select(0, selectUntil);
@@ -56,8 +57,9 @@ Item {
     function commitRename(): void {
         if (!renaming)
             return;
+        const text = editor.item.text;
         renaming = false;
-        renameCommitted(renameField.text);
+        renameCommitted(text);
     }
 
     function cancelRename(): void {
@@ -189,31 +191,36 @@ Item {
             styleColor: Colours.palette.m3surface
         }
 
-        StyledTextField {
-            id: renameField
+        Loader {
+            id: editor
 
+            active: root.renaming
             visible: root.renaming
             Layout.fillWidth: true
-            // No outline: the editor takes the label's place and should look like it.
-            background.visible: false
-            onAccepted: root.commitRename()
-            onActiveFocusChanged: {
-                // Clicking anywhere outside the editor applies the rename.
-                if (!activeFocus && root.renaming)
-                    root.commitRename();
-            }
-            Keys.onEscapePressed: root.cancelRename()
+            sourceComponent: StyledTextField {
+                id: renameField
 
-            // The window only gets keyboard focus once the compositor applies the
-            // exclusive grab, after startRename() has run; focus the editor then.
-            Connections {
-                function onActiveChanged(): void {
-                    if (renameField.Window.window.active)
-                        renameField.forceActiveFocus();
+                // No outline: the editor takes the label's place and should look like it.
+                background.visible: false
+                onAccepted: root.commitRename()
+                onActiveFocusChanged: {
+                    // Clicking anywhere outside the editor applies the rename.
+                    if (!activeFocus && root.renaming)
+                        root.commitRename();
                 }
+                Keys.onEscapePressed: root.cancelRename()
 
-                target: renameField.Window.window
-                enabled: root.renaming
+                // The window only gets keyboard focus once the compositor applies the
+                // exclusive grab, after startRename() has run; focus the editor then.
+                Connections {
+                    function onActiveChanged(): void {
+                        if (renameField.Window.window.active)
+                            renameField.forceActiveFocus();
+                    }
+
+                    target: renameField.Window.window
+                    enabled: root.renaming
+                }
             }
         }
 
