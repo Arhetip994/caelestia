@@ -75,7 +75,7 @@ fi
 
 # A query must never sit waiting for credentials nobody can type.
 export GIT_TERMINAL_PROMPT=0
-REPO_URL="https://github.com/caelestia-kde/caelestia.git"
+REPO_URL="https://github.com/Arhetip994/caelestia.git"
 
 UPD_DIR="$HOME/.config/caelestia-update"
 
