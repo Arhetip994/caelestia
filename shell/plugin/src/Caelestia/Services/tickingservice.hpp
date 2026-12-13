@@ -16,7 +16,6 @@ class TickingService : public Service {
 
 public:
     explicit TickingService(QObject* parent = nullptr);
-    ~TickingService() override;
 
     [[nodiscard]] int updateInterval() const;
 
@@ -31,7 +30,6 @@ protected:
 
 private:
     void applyInterval(int ms);
-    static QThread* sharedWorkerThread();
 
     QTimer* m_workerTimer = nullptr;
     std::atomic<int> m_interval = 1000;
