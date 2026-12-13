@@ -255,7 +255,8 @@ resolve_version() {
     printf '%s' "$ver"
 }
 
-if [ "$CURRENT_BRANCH" = "main" ]; then
+# Show commits while the fork has no version tags.
+if [ "$CURRENT_BRANCH" = "main" ] && [ -n "$(git -C "$REPO" tag --list 'v[0-9]*')" ]; then
     git -C "$REPO" fetch --tags origin >/dev/null 2>&1 || true
 
     CURRENT_VERSION_FILE="$HOME/.config/quickshell/caelestia/.current_version"
@@ -446,7 +447,7 @@ fi
     }
 
     function loadMoreCommits(): void {
-        if (root.loadingMoreCommits || !root.hasMoreCommits || root.currentBranch !== "dev")
+        if (root.loadingMoreCommits || !root.hasMoreCommits || root.versionSummaryMode)
             return;
         root.loadingMoreCommits = true;
         const moreCmd = `

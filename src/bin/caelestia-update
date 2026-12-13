@@ -138,7 +138,7 @@ if [ -n "$TARGET_REF" ]; then
     git ls-remote --exit-code --tags "$REPO_URL" "$TARGET_REF" >/dev/null 2>&1 || TAG_STATUS=$?
     if [ "$TAG_STATUS" -eq 0 ]; then
         TARGET_KIND="tag"
-    elif [ "$BRANCH" = "dev" ] && [[ "$TARGET_REF" =~ ^[0-9a-f]{7,40}$ ]]; then
+    elif [ "$TAG_STATUS" -eq 2 ] && [[ "$TARGET_REF" =~ ^[0-9a-f]{7,40}$ ]]; then
         # Dev can also install or revert to a specific commit, not just a tag.
         TARGET_KIND="commit"
     elif [ "$TAG_STATUS" -eq 2 ]; then
@@ -358,6 +358,7 @@ fi
 # Always enforce sparse-checkout rules
 git config core.sparseCheckout true
 echo "shell/" > .git/info/sparse-checkout
+echo "/tools/caelestia-lyrics/" >> .git/info/sparse-checkout
 echo "src/" >> .git/info/sparse-checkout
 echo "scripts/" >> .git/info/sparse-checkout
 echo "installer/" >> .git/info/sparse-checkout
