@@ -4,6 +4,8 @@
 #include <qjsonobject.h>
 #include <qnetworkaccessmanager.h>
 #include <qnetworkreply.h>
+#include <qpointer.h>
+#include <qprocess.h>
 
 #include <functional>
 
@@ -92,6 +94,7 @@ private:
     void candidateFailed(int reqId);
     bool retryRequest(QNetworkReply* reply, int reqId, std::function<void()> retry);
     void tryLocal(int reqId);
+    void tryHelper(int reqId, const QString& provider = {});
     void tryLrclib(int reqId);
     void tryNetEase(int reqId);
     void chainNext(LyricsBackend::Backend just_failed, int reqId);
@@ -147,6 +150,7 @@ private:
 
     int m_currentRequestId = 0;
     QHash<int, QList<QPointer<QNetworkReply>>> m_pendingReplies;
+    QHash<int, QList<QPointer<QProcess>>> m_pendingProcesses;
 
     QJsonObject m_lyricsMap;
     bool m_lyricsMapLoaded = false;

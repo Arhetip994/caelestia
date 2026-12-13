@@ -1,0 +1,17 @@
+[package]
+name = "caelestia-lyrics"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ym-api = { git = "https://github.com/Arhetip994/yamusic-md3", rev = "cc575183cd1b23c380de66b8517bef9b810df6f0" }
+ym-lyrics = { git = "https://github.com/Arhetip994/yamusic-md3", rev = "cc575183cd1b23c380de66b8517bef9b810df6f0" }
+ym-platform = { git = "https://github.com/Arhetip994/yamusic-md3", rev = "cc575183cd1b23c380de66b8517bef9b810df6f0" }
+tokio = { version = "1.53", features = ["rt-multi-thread", "macros"] }
+futures = "0.3.34"
+clap = { version = "4.6", features = ["derive"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.152"
+sha1 = "0.10.6"
+hex = "0.4.3"
+dirs = "6.0.0"

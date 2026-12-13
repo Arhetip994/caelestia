@@ -8,10 +8,32 @@ QString LyricsBackend::toString(Backend b) {
         return QStringLiteral("Auto");
     case LyricsBackend::Local:
         return QStringLiteral("Local");
+    case LyricsBackend::BetterLyrics:
+        return QStringLiteral("BetterLyrics");
+    case LyricsBackend::LrcRed:
+        return QStringLiteral("lrc.red");
+    case LyricsBackend::BiniLyrics:
+        return QStringLiteral("BiniLyrics");
+    case LyricsBackend::LyricsPlus:
+        return QStringLiteral("LyricsPlus");
+    case LyricsBackend::BetterLyricsPortato:
+        return QStringLiteral("BetterLyrics Portato");
+    case LyricsBackend::Unison:
+        return QStringLiteral("Unison");
     case LyricsBackend::LRCLIB:
         return QStringLiteral("LRCLIB");
+    case LyricsBackend::Musixmatch:
+        return QStringLiteral("Musixmatch");
+    case LyricsBackend::KuGou:
+        return QStringLiteral("KuGou");
     case LyricsBackend::NetEase:
         return QStringLiteral("NetEase");
+    case LyricsBackend::QQMusic:
+        return QStringLiteral("QQ Music");
+    case LyricsBackend::Deezer:
+        return QStringLiteral("Deezer");
+    case LyricsBackend::Yandex:
+        return QStringLiteral("Яндекс");
     default:
         return QStringLiteral("Unknown");
     }

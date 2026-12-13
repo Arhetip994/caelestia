@@ -16,8 +16,19 @@ public:
     enum Backend {
         Auto = 0,
         Local,
+        BetterLyrics,
+        LrcRed,
+        BiniLyrics,
+        LyricsPlus,
+        BetterLyricsPortato,
+        Unison,
         LRCLIB,
-        NetEase
+        Musixmatch,
+        KuGou,
+        NetEase,
+        QQMusic,
+        Deezer,
+        Yandex
     };
     Q_ENUM(Backend)
 

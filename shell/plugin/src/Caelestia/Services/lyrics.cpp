@@ -1,5 +1,6 @@
 #include "lyrics.hpp"
 
+#include <qcoreapplication.h>
 #include <qdiriterator.h>
 #include <qfileinfo.h>
 #include <qjsonarray.h>
@@ -378,6 +379,15 @@ void Lyrics::cancelInFlight() {
             }
         }
     }
+    const auto procs = std::exchange(m_pendingProcesses, {});
+    for (auto it = procs.begin(); it != procs.end(); ++it) {
+        for (auto& ptr : it.value()) {
+            if (auto* proc = ptr.data()) {
+                proc->kill();
+                proc->deleteLater();
+            }
+        }
+    }
 }
 
 void Lyrics::trackReply(int reqId, QNetworkReply* reply) {
@@ -464,15 +474,27 @@ void Lyrics::tryPreferred(int reqId) {
     case LyricsBackend::Local:
         tryLocal(reqId);
         break;
+    case LyricsBackend::Auto:
+        tryLocal(reqId);
+        break;
     case LyricsBackend::LRCLIB:
         tryLrclib(reqId);
         break;
     case LyricsBackend::NetEase:
         tryNetEase(reqId);
         break;
-    case LyricsBackend::Auto:
-    default:
-        tryLocal(reqId);
+    case LyricsBackend::BetterLyrics:
+    case LyricsBackend::LrcRed:
+    case LyricsBackend::BiniLyrics:
+    case LyricsBackend::LyricsPlus:
+    case LyricsBackend::BetterLyricsPortato:
+    case LyricsBackend::Unison:
+    case LyricsBackend::Musixmatch:
+    case LyricsBackend::KuGou:
+    case LyricsBackend::QQMusic:
+    case LyricsBackend::Deezer:
+    case LyricsBackend::Yandex:
+        tryHelper(reqId, backendKey(m_preferredBackend));
         break;
     }
 }
@@ -484,16 +506,119 @@ void Lyrics::chainNext(LyricsBackend::Backend just_failed, int reqId) {
     }
     switch (just_failed) {
     case LyricsBackend::Local:
-        tryLrclib(reqId);
+        tryHelper(reqId);
         return;
     case LyricsBackend::LRCLIB:
         tryNetEase(reqId);
         return;
+    case LyricsBackend::Auto:
+    case LyricsBackend::BetterLyrics:
+    case LyricsBackend::LrcRed:
+    case LyricsBackend::BiniLyrics:
+    case LyricsBackend::LyricsPlus:
+    case LyricsBackend::BetterLyricsPortato:
+    case LyricsBackend::Unison:
+    case LyricsBackend::Musixmatch:
+    case LyricsBackend::KuGou:
     case LyricsBackend::NetEase:
+    case LyricsBackend::QQMusic:
+    case LyricsBackend::Deezer:
+    case LyricsBackend::Yandex:
     default:
         setLoading(false);
         return;
     }
+}
+
+void Lyrics::tryHelper(int reqId, const QString& provider) {
+    if (reqId != m_currentRequestId) {
+        return;
+    }
+
+    QString bin;
+    const QString envBinDir = qEnvironmentVariable("CAELESTIA_BIN_DIR");
+    QStringList candidates;
+    if (!envBinDir.isEmpty()) {
+        candidates << (envBinDir + u"/caelestia-lyrics"_s);
+    }
+    candidates << (QCoreApplication::applicationDirPath() + u"/caelestia-lyrics"_s)
+               << (QDir::homePath() + u"/.local/bin/caelestia-lyrics"_s);
+    for (const QString& c : candidates) {
+        if (QFileInfo::exists(c)) {
+            bin = c;
+            break;
+        }
+    }
+    if (bin.isEmpty()) {
+        bin = u"caelestia-lyrics"_s;
+    }
+
+    auto* proc = new QProcess(this);
+    m_pendingProcesses[reqId].append(QPointer<QProcess>(proc));
+
+    QStringList args;
+    args << u"--title"_s << m_title << u"--artist"_s << m_artist;
+    if (!m_album.isEmpty()) {
+        args << u"--album"_s << m_album;
+    }
+    if (m_duration > 0.0) {
+        args << u"--duration"_s << QString::number(m_duration, 'f', 2);
+    }
+    if (!provider.isEmpty() && provider.compare(u"Auto"_s, Qt::CaseInsensitive) != 0) {
+        args << u"--provider"_s << provider;
+    }
+
+    QObject::connect(proc, &QProcess::errorOccurred, this, [this, proc, reqId, provider](QProcess::ProcessError err) {
+        if (err == QProcess::FailedToStart && reqId == m_currentRequestId) {
+            qCWarning(lcLyrics) << "caelestia-lyrics failed to start, falling back to built-in backends";
+            if (provider.isEmpty() || provider.compare(u"LRCLIB"_s, Qt::CaseInsensitive) == 0) {
+                tryLrclib(reqId);
+            } else if (provider.compare(u"NetEase"_s, Qt::CaseInsensitive) == 0) {
+                tryNetEase(reqId);
+            } else {
+                setLoading(false);
+            }
+        }
+        proc->deleteLater();
+    });
+
+    QObject::connect(proc, &QProcess::finished, this, [this, proc, reqId, provider](int exitCode, QProcess::ExitStatus exitStatus) {
+        proc->deleteLater();
+        if (reqId != m_currentRequestId) {
+            return;
+        }
+        if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+            setLoading(false);
+            return;
+        }
+
+        const QByteArray raw = proc->readAllStandardOutput();
+        const QJsonDocument doc = QJsonDocument::fromJson(raw);
+        const QJsonObject obj = doc.object();
+        if (!obj.value(u"ok"_s).toBool()) {
+            setLoading(false);
+            return;
+        }
+
+        const QJsonArray arr = obj.value(u"lines"_s).toArray();
+        QVector<LyricLine> parsed;
+        parsed.reserve(arr.size());
+        for (const auto& v : arr) {
+            const QJsonObject item = v.toObject();
+            parsed.append(LyricLine{ item.value(u"t"_s).toDouble(), item.value(u"text"_s).toString() });
+        }
+        if (parsed.isEmpty()) {
+            setLoading(false);
+            return;
+        }
+
+        const QString srcName = obj.value(u"source"_s).toString();
+        const LyricsBackend::Backend resolved = backendFromKey(srcName);
+        setLines(std::move(parsed), resolved != LyricsBackend::Auto ? resolved : LyricsBackend::Auto);
+        setLoading(false);
+    });
+
+    proc->start(bin, args);
 }
 
 void Lyrics::tryLocal(int reqId) {
@@ -1002,10 +1127,32 @@ QString Lyrics::backendKey(LyricsBackend::Backend value) {
     switch (value) {
     case LyricsBackend::Local:
         return u"Local"_s;
+    case LyricsBackend::BetterLyrics:
+        return u"BetterLyrics"_s;
+    case LyricsBackend::LrcRed:
+        return u"lrc.red"_s;
+    case LyricsBackend::BiniLyrics:
+        return u"BiniLyrics"_s;
+    case LyricsBackend::LyricsPlus:
+        return u"LyricsPlus"_s;
+    case LyricsBackend::BetterLyricsPortato:
+        return u"BetterLyrics Portato"_s;
+    case LyricsBackend::Unison:
+        return u"Unison"_s;
     case LyricsBackend::LRCLIB:
         return u"LRCLIB"_s;
+    case LyricsBackend::Musixmatch:
+        return u"Musixmatch"_s;
+    case LyricsBackend::KuGou:
+        return u"KuGou"_s;
     case LyricsBackend::NetEase:
         return u"NetEase"_s;
+    case LyricsBackend::QQMusic:
+        return u"QQ Music"_s;
+    case LyricsBackend::Deezer:
+        return u"Deezer"_s;
+    case LyricsBackend::Yandex:
+        return u"Яндекс"_s;
     case LyricsBackend::Auto:
     default:
         return u"Auto"_s;
@@ -1013,15 +1160,34 @@ QString Lyrics::backendKey(LyricsBackend::Backend value) {
 }
 
 LyricsBackend::Backend Lyrics::backendFromKey(const QString& key) {
-    if (key.compare(u"Local"_s, Qt::CaseInsensitive) == 0) {
+    if (key.compare(u"Local"_s, Qt::CaseInsensitive) == 0)
         return LyricsBackend::Local;
-    }
-    if (key.compare(u"LRCLIB"_s, Qt::CaseInsensitive) == 0) {
+    if (key.compare(u"BetterLyrics"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::BetterLyrics;
+    if (key.compare(u"lrc.red"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::LrcRed;
+    if (key.compare(u"BiniLyrics"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::BiniLyrics;
+    if (key.compare(u"LyricsPlus"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::LyricsPlus;
+    if (key.compare(u"BetterLyrics Portato"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::BetterLyricsPortato;
+    if (key.compare(u"Unison"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::Unison;
+    if (key.compare(u"LRCLIB"_s, Qt::CaseInsensitive) == 0)
         return LyricsBackend::LRCLIB;
-    }
-    if (key.compare(u"NetEase"_s, Qt::CaseInsensitive) == 0) {
+    if (key.compare(u"Musixmatch"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::Musixmatch;
+    if (key.compare(u"KuGou"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::KuGou;
+    if (key.compare(u"NetEase"_s, Qt::CaseInsensitive) == 0)
         return LyricsBackend::NetEase;
-    }
+    if (key.compare(u"QQ Music"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::QQMusic;
+    if (key.compare(u"Deezer"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::Deezer;
+    if (key.compare(u"Яндекс"_s, Qt::CaseInsensitive) == 0 || key.compare(u"Yandex"_s, Qt::CaseInsensitive) == 0)
+        return LyricsBackend::Yandex;
     return LyricsBackend::Auto;
 }
 

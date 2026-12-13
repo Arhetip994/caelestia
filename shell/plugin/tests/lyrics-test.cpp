@@ -119,6 +119,33 @@ private slots:
         QDir(m_dir.path() + u"/state"_s).removeRecursively();
     }
 
+    void externalLyricsProvider() {
+        QFile helper(m_dir.filePath(u"caelestia-lyrics"_s));
+        QVERIFY(helper.open(QIODevice::WriteOnly));
+        helper.write(R"(#!/bin/sh
+test "$7" = --provider && test "$8" = 'QQ Music' || exit 1
+echo '{"ok":true,"source":"QQ Music","lines":[{"t":1.25,"text":"Example line"}]}'
+)");
+        helper.close();
+        QVERIFY(helper.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto previous = qgetenv("CAELESTIA_BIN_DIR");
+        const auto restore = qScopeGuard([&] {
+            if (previous.isNull())
+                qunsetenv("CAELESTIA_BIN_DIR");
+            else
+                qputenv("CAELESTIA_BIN_DIR", previous);
+        });
+        qputenv("CAELESTIA_BIN_DIR", m_dir.path().toUtf8());
+        Lyrics lyrics;
+        prepare(lyrics);
+        lyrics.m_preferredBackend = LyricsBackend::QQMusic;
+        lyrics.doLoad();
+        QTRY_VERIFY(!lyrics.loading());
+        QCOMPARE(lyrics.backend(), LyricsBackend::QQMusic);
+        QCOMPARE(lyrics.lyrics(), QStringList{ u"Example line"_s });
+        QCOMPARE(lyrics.timeForIndex(0), 1.25);
+    }
+
     void romanizationPreservesOtherScripts() {
         const QString urdu = QString::fromUtf8("تم ہی ہو — میرا دل، پنجابی شاہ مکھی");
         QCOMPARE(lyricsromanization::romanize(urdu), urdu);
@@ -363,6 +390,8 @@ private slots:
 
     void rapidMetadataDebounce() {
         Lyrics lyrics;
+        // Keep the debounce test on FakeNetwork, independent of installed helpers.
+        lyrics.m_preferredBackend = LyricsBackend::LRCLIB;
         auto* fake = network(lyrics);
         fake->respond = [](const QUrl&) {
             return Response{ track() };
