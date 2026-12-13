@@ -205,7 +205,10 @@ Item {
             Component {
                 id: performanceComponent
 
-                Performance {}
+                Performance {
+                    id: performancePane
+                    sampling: root.visibilities.dashboard && view.currentItem?.item === performancePane
+                }
             }
 
             Component {

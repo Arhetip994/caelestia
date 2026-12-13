@@ -18,8 +18,12 @@ StyledRect {
     required property real usage
     required property real temperature
     property real cardWidth: Tokens.sizes.dashboard.perfHeroCardWidth
+    property bool showTopProcesses: false
+    property var topProcesses: []
 
     property int usageBand: 0
+
+    readonly property real coreHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
 
     function bandFor(usage: real): int {
         const thresholds = [0.4, 0.8];
@@ -43,7 +47,7 @@ StyledRect {
     radius: Tokens.rounding.extraLarge
 
     implicitWidth: root.cardWidth
-    implicitHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
+    implicitHeight: coreHeight + (showTopProcesses ? processList.height + Tokens.spacing.small : 0)
 
     Timer {
         id: usageBandTimer
@@ -106,8 +110,9 @@ StyledRect {
         id: detailsRow
 
         anchors.left: parent.left
-        anchors.bottom: parent.bottom
+        anchors.bottom: root.showTopProcesses ? processList.top : parent.bottom
         anchors.margins: Tokens.padding.largeIncreased
+        anchors.bottomMargin: root.showTopProcesses ? Tokens.spacing.medium : Tokens.padding.largeIncreased
         spacing: Tokens.spacing.extraSmall
 
         RowLayout {
@@ -140,8 +145,9 @@ StyledRect {
         id: usageShape
 
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.bottom: root.showTopProcesses ? processList.top : parent.bottom
         anchors.margins: Tokens.padding.medium
+        anchors.bottomMargin: root.showTopProcesses ? Tokens.spacing.small : Tokens.padding.medium
 
         implicitSize: Tokens.sizes.dashboard.perfUsageShapeSize
         color: Colours.palette.m3secondaryContainer
@@ -173,6 +179,63 @@ StyledRect {
             text: isNaN(root.usage) ? "...%" : Math.round(root.usage * 100) + "%"
             color: root.accent
             font: Tokens.font.headline.builders.small.width(50).build()
+        }
+    }
+
+    ColumnLayout {
+        id: processList
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: Tokens.padding.large
+        anchors.rightMargin: Tokens.padding.large
+        anchors.bottomMargin: Tokens.padding.large
+        spacing: Tokens.spacing.extraSmall
+        visible: root.showTopProcesses
+        height: heading.implicitHeight * 6 + spacing * 5
+
+        StyledText {
+            id: heading
+            text: qsTr("Топ-5 по ЦП · 100% = 1 ядро")
+            font: Tokens.font.body.small
+            color: Colours.palette.m3onSurfaceVariant
+        }
+
+        StyledText {
+            visible: !root.topProcesses.length
+            Layout.fillHeight: true
+            verticalAlignment: Text.AlignTop
+            text: qsTr("Идёт замер…")
+            font: Tokens.font.body.small
+            color: Colours.palette.m3onSurfaceVariant
+        }
+
+        Repeater {
+            model: root.topProcesses
+
+            RowLayout {
+                id: processRow
+                required property var modelData
+
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                spacing: Tokens.spacing.small
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: `${processRow.modelData.name} · ${processRow.modelData.pid}`
+                    font: Tokens.font.body.small
+                    color: Colours.palette.m3onSurface
+                    elide: Text.ElideRight
+                }
+
+                StyledText {
+                    text: processRow.modelData.cpu.toFixed(1) + "%"
+                    font: Tokens.font.body.small
+                    color: root.accent
+                }
+            }
         }
     }
 }

@@ -28,6 +28,10 @@ private:
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
     Q_PROPERTY(qreal percentage READ percentage NOTIFY percentageChanged)
     Q_PROPERTY(qreal temperature READ temperature NOTIFY temperatureChanged)
+    Q_PROPERTY(qreal vramUsed READ vramUsed NOTIFY vramUsedChanged)
+    Q_PROPERTY(qreal vramTotal READ vramTotal NOTIFY vramTotalChanged)
+    Q_PROPERTY(qreal powerDraw READ powerDraw NOTIFY powerDrawChanged)
+    Q_PROPERTY(qreal powerLimit READ powerLimit NOTIFY powerLimitChanged)
 
 public:
     explicit Gpu(QObject* parent = nullptr);
@@ -38,6 +42,10 @@ public:
     [[nodiscard]] QString name() const;
     [[nodiscard]] qreal percentage() const;
     [[nodiscard]] qreal temperature() const;
+    [[nodiscard]] qreal vramUsed() const;
+    [[nodiscard]] qreal vramTotal() const;
+    [[nodiscard]] qreal powerDraw() const;
+    [[nodiscard]] qreal powerLimit() const;
 
 signals:
     void typeChanged();
@@ -46,6 +54,10 @@ signals:
     void nameChanged();
     void percentageChanged();
     void temperatureChanged();
+    void vramUsedChanged();
+    void vramTotalChanged();
+    void powerDrawChanged();
+    void powerLimitChanged();
 
 protected:
     void tick() override;
@@ -74,6 +86,10 @@ private:
     QString m_name;
     qreal m_percentage = 0.0;
     qreal m_temperature = 0.0;
+    qreal m_vramUsed = -1.0;
+    qreal m_vramTotal = -1.0;
+    qreal m_powerDraw = -1.0;
+    qreal m_powerLimit = -1.0;
 
     QStringList m_busyFiles;
 

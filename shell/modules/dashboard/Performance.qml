@@ -3,6 +3,8 @@ pragma ComponentBehavior: Bound
 import "performance"
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.Services
@@ -15,6 +17,16 @@ Item {
     // Compact mode for embedding (e.g. bar popout): tighter fixed cards.
     // Defaults to false, so the dashboard is untouched.
     property bool compact: false
+    property bool sampling: true
+    property var snapshot: ({})
+
+    Process {
+        command: ["python3", Quickshell.shellPath("scripts/dashboard_stats.py"), cpuCard.active ? "cpu" : "", networkCard.active ? "network" : "", storageCard.active ? "storage" : ""]
+        running: root.visible && root.sampling && !root.compact && (cpuCard.active || networkCard.active || storageCard.active)
+        stdout: SplitParser {
+            onRead: data => root.snapshot = JSON.parse(data)
+        }
+    }
 
     implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth
     implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
@@ -80,10 +92,12 @@ Item {
                         cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
                         icon: "memory"
                         label: qsTr("CPU")
-                        subLabel: Cpu.name
+                        subLabel: Cpu.name.replace(/\s+\d+-$/, "")
                         usage: Cpu.percentage
                         temperature: Cpu.temperature
                         accent: Colours.palette.m3primary
+                        showTopProcesses: !root.compact
+                        topProcesses: root.snapshot.cpu ?? []
 
                         ServiceRef {
                             service: Cpu
@@ -96,17 +110,73 @@ Item {
 
                     active: Config.dashboard.performance.showGpu && Gpu.type !== Gpu.None
 
-                    sourceComponent: HeroCard {
-                        cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
-                        icon: "desktop_windows"
-                        label: qsTr("GPU")
-                        subLabel: Gpu.name
-                        usage: Gpu.percentage
-                        temperature: Gpu.temperature
-                        accent: Colours.palette.m3secondary
+                    sourceComponent: ColumnLayout {
+                        spacing: Tokens.spacing.small
 
-                        ServiceRef {
-                            service: Gpu
+                        HeroCard {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
+                            icon: "desktop_windows"
+                            label: qsTr("GPU")
+                            subLabel: Gpu.name
+                            usage: Gpu.percentage
+                            temperature: Gpu.temperature
+                            accent: Colours.palette.m3secondary
+
+                            ServiceRef {
+                                service: Gpu
+                            }
+                        }
+
+                        StyledRect {
+                            Layout.fillWidth: true
+                            visible: !root.compact && Gpu.type === Gpu.Nvidia
+                            implicitHeight: metrics.implicitHeight + Tokens.padding.medium * 2
+                            color: Colours.tPalette.m3surfaceContainer
+                            radius: Tokens.rounding.large
+
+                            RowLayout {
+                                id: metrics
+
+                                anchors.fill: parent
+                                anchors.margins: Tokens.padding.medium
+                                spacing: Tokens.spacing.medium
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spacing.extraSmall
+
+                                    StyledText {
+                                        text: qsTr("VRAM")
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        font: Tokens.font.body.small
+                                    }
+
+                                    StyledText {
+                                        text: Gpu.vramUsed >= 0 && Gpu.vramTotal > 0 ? `${Gpu.vramUsed} / ${Gpu.vramTotal} MiB` : "—"
+                                        color: Colours.palette.m3secondary
+                                        font: Tokens.font.body.medium
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spacing.extraSmall
+
+                                    StyledText {
+                                        text: qsTr("Мощность")
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        font: Tokens.font.body.small
+                                    }
+
+                                    StyledText {
+                                        text: Gpu.powerDraw >= 0 ? `${Gpu.powerDraw.toFixed(1)} / ${Gpu.powerLimit >= 0 ? Gpu.powerLimit.toFixed(0) : "—"} W` : "—"
+                                        color: Colours.palette.m3secondary
+                                        font: Tokens.font.body.medium
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -120,7 +190,10 @@ Item {
                     id: storageCard
 
                     active: Config.dashboard.performance.showStorage
-                    sourceComponent: StorageCard {}
+                    sourceComponent: StorageCard {
+                        ratesReady: root.snapshot.ready === true
+                        drives: root.snapshot.storage ?? []
+                    }
                 }
 
                 WrappedLoader {
@@ -128,6 +201,8 @@ Item {
 
                     active: Config.dashboard.performance.showNetwork
                     sourceComponent: NetworkCard {
+                        expanded: !root.compact
+                        apps: root.snapshot.ready ? root.snapshot.network : undefined
                         cardWidth: root.compact ? 300 : Tokens.sizes.dashboard.perfNetworkCardWidth
                     }
                 }
@@ -136,7 +211,10 @@ Item {
                     id: memoryCard
 
                     active: Config.dashboard.performance.showMemory
-                    sourceComponent: MemoryCard {}
+                    sourceComponent: MemoryCard {
+                        sampling: root.sampling
+                        expanded: !root.compact
+                    }
                 }
             }
         }

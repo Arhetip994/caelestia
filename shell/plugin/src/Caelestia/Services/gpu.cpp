@@ -262,6 +262,22 @@ qreal Gpu::temperature() const {
     return m_temperature;
 }
 
+qreal Gpu::vramUsed() const {
+    return m_vramUsed;
+}
+
+qreal Gpu::vramTotal() const {
+    return m_vramTotal;
+}
+
+qreal Gpu::powerDraw() const {
+    return m_powerDraw;
+}
+
+qreal Gpu::powerLimit() const {
+    return m_powerLimit;
+}
+
 void Gpu::setUserType(Type value) {
     if (value == m_userType) {
         return;
@@ -323,6 +339,22 @@ void Gpu::resetReadings() {
     if (std::abs(m_temperature) > 0.05) {
         m_temperature = 0.0;
         Q_EMIT temperatureChanged();
+    }
+    if (m_vramUsed >= 0.0) {
+        m_vramUsed = -1.0;
+        Q_EMIT vramUsedChanged();
+    }
+    if (m_vramTotal >= 0.0) {
+        m_vramTotal = -1.0;
+        Q_EMIT vramTotalChanged();
+    }
+    if (m_powerDraw >= 0.0) {
+        m_powerDraw = -1.0;
+        Q_EMIT powerDrawChanged();
+    }
+    if (m_powerLimit >= 0.0) {
+        m_powerLimit = -1.0;
+        Q_EMIT powerLimitChanged();
     }
 }
 
@@ -528,13 +560,13 @@ void Gpu::startNvidiaUsage() {
     }
     m_nvidiaQuerying = true;
     runProcess(QStringLiteral("nvidia-smi"),
-        { QStringLiteral("--query-gpu=utilization.gpu,temperature.gpu"),
+        { QStringLiteral("--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw,power.limit"),
             QStringLiteral("--format=csv,noheader,nounits") },
         [this](const QByteArray& out) {
             m_nvidiaQuerying = false;
 
-            const QList<QByteArray> parts = out.trimmed().split(',');
-            if (parts.size() < 2) {
+            const QList<QByteArray> parts = out.trimmed().split('\n').first().split(',');
+            if (parts.size() < 6) {
                 if (m_userType == Auto && ++m_nvidiaFailures >= 2) {
                     m_nvidiaFailures = 0;
                     setAutoType(!m_busyFiles.isEmpty() || hasIntelGpu() ? Generic : None);
@@ -554,6 +586,22 @@ void Gpu::startNvidiaUsage() {
             if (ok2 && std::abs(temp - m_temperature) > 0.05) {
                 m_temperature = temp;
                 Q_EMIT temperatureChanged();
+            }
+
+            const std::array<QByteArray, 4> values = { parts.at(2), parts.at(3), parts.at(4), parts.at(5) };
+            std::array<qreal*, 4> targets = { &m_vramUsed, &m_vramTotal, &m_powerDraw, &m_powerLimit };
+            const std::array<void (Gpu::*)(), 4> notifications = {
+                &Gpu::vramUsedChanged, &Gpu::vramTotalChanged, &Gpu::powerDrawChanged, &Gpu::powerLimitChanged
+            };
+
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                bool ok = false;
+                const qreal value = values.at(i).trimmed().toDouble(&ok);
+                const qreal next = ok ? value : -1.0;
+                if (std::abs(next - *targets.at(i)) > 0.05) {
+                    *targets.at(i) = next;
+                    Q_EMIT (this->*notifications.at(i))();
+                }
             }
         });
 }

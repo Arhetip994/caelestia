@@ -11,6 +11,8 @@ import qs.services
 
 StyledRect {
     id: root
+    property var drives: []
+    property bool ratesReady: false
 
     readonly property color accent: Colours.palette.m3secondary
     readonly property real percentage: Storage.primaryDisk?.perc ?? 0
@@ -132,6 +134,40 @@ StyledRect {
                 model: Storage.disks
 
                 DiskItem {}
+            }
+        }
+
+        Repeater {
+            model: root.drives
+
+            ColumnLayout {
+                id: drive
+                required property var modelData
+                Layout.topMargin: Tokens.spacing.medium
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.extraSmall
+
+                RowLayout {
+                    StyledText {
+                        text: drive.modelData.name
+                        font: Tokens.font.title.small
+                        Layout.fillWidth: true
+                    }
+                    StyledText {
+                        text: drive.modelData.temp != null ? Units.formatSensorTemp(drive.modelData.temp) : "—"
+                        font: Tokens.font.body.small
+                        color: root.accent
+                    }
+                }
+                StyledText {
+                    text: drive.modelData.warning === undefined ? "SMART —" : drive.modelData.warning ? qsTr("SMART · предупреждение") : "SMART OK"
+                    color: drive.modelData.warning ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.body.small
+                }
+                StyledText {
+                    text: root.ratesReady ? `↓ ${Units.formatBytes(drive.modelData.read, true)}   ↑ ${Units.formatBytes(drive.modelData.write, true)}` : qsTr("Идёт замер…")
+                    font: Tokens.font.body.small
+                }
             }
         }
     }

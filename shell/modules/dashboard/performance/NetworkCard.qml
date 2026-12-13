@@ -10,6 +10,8 @@ import qs.services
 
 StyledRect {
     id: root
+    property bool expanded: false
+    property var apps
 
     property real cardWidth: Tokens.sizes.dashboard.perfNetworkCardWidth
 
@@ -17,7 +19,7 @@ StyledRect {
     radius: Tokens.rounding.extraLarge
 
     implicitWidth: root.cardWidth
-    implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight
+    implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight + (expanded ? appList.Layout.preferredHeight : 0)
 
     ServiceRef {
         service: NetworkUsage
@@ -219,6 +221,52 @@ StyledRect {
                 text: `↓${Units.formatBytes(NetworkUsage.downloadTotal ?? 0)} ↑${Units.formatBytes(NetworkUsage.uploadTotal ?? 0)}`
                 font: Tokens.font.body.small
                 color: Colours.palette.m3onSurfaceVariant
+            }
+        }
+
+        Column {
+            id: appList
+            visible: root.expanded
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            Layout.preferredHeight: heading.implicitHeight * 6 + spacing * 5
+            spacing: Tokens.spacing.extraSmall
+
+            StyledText {
+                id: heading
+                text: qsTr("Приложения · TCP")
+                font: Tokens.font.body.small
+                color: Colours.palette.m3onSurfaceVariant
+            }
+            StyledText {
+                visible: !root.apps?.length
+                text: root.apps === undefined ? qsTr("Идёт замер…") : root.apps === null ? qsTr("Данные недоступны") : qsTr("Нет активного трафика")
+                font: Tokens.font.body.small
+            }
+            Repeater {
+                model: root.apps ?? []
+                RowLayout {
+                    id: app
+                    required property var modelData
+                    width: appList.width
+                    spacing: Tokens.spacing.extraSmall
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: app.modelData.name
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
+                    }
+                    StyledText {
+                        text: `↓${Units.formatBytes(app.modelData.down, true)}`
+                        font: Tokens.font.body.small
+                        color: Colours.palette.m3tertiary
+                    }
+                    StyledText {
+                        text: `↑${Units.formatBytes(app.modelData.up, true)}`
+                        font: Tokens.font.body.small
+                        color: Colours.palette.m3secondary
+                    }
+                }
             }
         }
     }
