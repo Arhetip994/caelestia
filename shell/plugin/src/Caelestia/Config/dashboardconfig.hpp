@@ -16,6 +16,22 @@ class DashboardPerformance : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showNetwork, true)
 };
 
+class DashboardCards : public settings::ObjectNode {
+    CONFIG_NODE(DashboardCards, settings::ObjectNode)
+
+    CONFIG_PROPERTY(bool, profile, true)
+    CONFIG_PROPERTY(bool, weather, true)
+    CONFIG_PROPERTY(bool, clock, true)
+    CONFIG_PROPERTY(bool, calendar, true)
+    CONFIG_PROPERTY(bool, resources, true)
+    CONFIG_PROPERTY(bool, media, true)
+    CONFIG_PROPERTY(bool, mediaLeft, false)
+    CONFIG_PROPERTY(bool, profileFirst, false)
+    CONFIG_PROPERTY(bool, resourcesFirst, false)
+    CONFIG_PROPERTY(int, extraWidth, 0)
+    CONFIG_PROPERTY(QString, customLayout, {})
+};
+
 class DashboardConfig : public settings::ObjectNode {
     CONFIG_NODE(DashboardConfig, settings::ObjectNode)
 
@@ -40,6 +56,7 @@ class DashboardConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(int, hoverThickness, 10)
     CONFIG_PROPERTY(int, hoverWidth, 50)
     CONFIG_SUBOBJECT(DashboardPerformance, performance)
+    CONFIG_SUBOBJECT(DashboardCards, cards)
 };
 
 } // namespace caelestia::config

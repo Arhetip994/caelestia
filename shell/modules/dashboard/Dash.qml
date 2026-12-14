@@ -1,109 +1,90 @@
 pragma ComponentBehavior: Bound
 
 import "dash"
-import QtQuick.Layouts
+import "CardLayout.js" as Cards
+import QtQuick
 import Caelestia.Config
 import qs.components
 import qs.components.filedialog
 import qs.services
 
-GridLayout {
+Item {
     id: root
 
     required property DrawerVisibilities visibilities
     required property ScreenState screenState
     required property FileDialog facePicker
 
-    rowSpacing: Tokens.spacing.medium
-    columnSpacing: Tokens.spacing.medium
+    readonly property var arrangement: Cards.arrange(Config.dashboard.cards, Tokens.sizes.dashboard, Tokens.spacing.medium,
+        weather.implicitHeight, calendar.implicitHeight, media.implicitHeight)
+    implicitWidth: arrangement.width
+    implicitHeight: arrangement.height
 
-    Rect {
-        Layout.column: 2
-        Layout.columnSpan: 3
-        Layout.preferredWidth: Tokens.sizes.dashboard.userWidth
-        Layout.fillHeight: true
-        Layout.minimumHeight: 140
+    component Card: StyledRect {
+        id: card
+        required property string key
+        readonly property var box: root.arrangement.boxes[key]
+        default property alias content: body.data
 
-        radius: Tokens.rounding.extraLarge
-
-        User {
-            id: user
-
-            visibilities: root.visibilities
-            facePicker: root.facePicker
-        }
-    }
-
-    Rect {
-        Layout.row: 0
-        Layout.columnSpan: 2
-        Layout.preferredWidth: Tokens.sizes.dashboard.weatherWidth
-        Layout.preferredHeight: weather.implicitHeight
-        Layout.minimumHeight: 140
-
-        radius: Tokens.rounding.extraLarge * 1.5
-
-        SmallWeather {
-            id: weather
-        }
-    }
-
-    Rect {
-        Layout.row: 1
-        Layout.preferredWidth: dateTime.implicitWidth
-        Layout.fillHeight: true
-
+        visible: !!box
+        x: box?.x ?? 0
+        y: box?.y ?? 0
+        width: box?.w ?? 0
+        height: box?.h ?? 0
+        color: Colours.tPalette.m3surfaceContainer
         radius: Tokens.rounding.large
 
-        DateTime {
-            id: dateTime
+        property Item container: Item {
+            id: body
+            parent: card
+            anchors.centerIn: parent
+            width: Math.max(card.width, card.box?.minWidth ?? 1)
+            height: card.height
+            scale: Math.min(1, card.width / width)
         }
     }
 
-    Rect {
-        Layout.row: 1
-        Layout.column: 1
-        Layout.columnSpan: 3
-        Layout.fillWidth: true
-        Layout.preferredHeight: calendar.implicitHeight
-
+    Card {
+        key: "profile"
         radius: Tokens.rounding.extraLarge
-
+        Item {
+            anchors.centerIn: parent
+            width: Tokens.sizes.dashboard.userWidth
+            height: 140
+            User {
+                visibilities: root.visibilities
+                facePicker: root.facePicker
+            }
+        }
+    }
+    Card {
+        key: "weather"
+        radius: Tokens.rounding.extraLarge * 1.5
+        SmallWeather { id: weather }
+    }
+    Card {
+        key: "clock"
+        DateTime { anchors.horizontalCenter: parent.horizontalCenter }
+    }
+    Card {
+        key: "calendar"
+        radius: Tokens.rounding.extraLarge
         Calendar {
             id: calendar
-
+            anchors.verticalCenter: parent.verticalCenter
             screenState: root.screenState
         }
     }
-
-    Rect {
-        Layout.row: 1
-        Layout.column: 4
-        Layout.preferredWidth: resources.implicitWidth
-        Layout.fillHeight: true
-
-        radius: Tokens.rounding.large
-
-        Resources {
-            id: resources
-        }
+    Card {
+        key: "resources"
+        Resources { anchors.horizontalCenter: parent.horizontalCenter }
     }
-
-    Rect {
-        Layout.row: 0
-        Layout.column: 5
-        Layout.rowSpan: 2
-        Layout.preferredWidth: media.implicitWidth
-        Layout.fillHeight: true
-
+    Card {
+        key: "media"
         radius: Tokens.rounding.extraLarge * 2
-
         Media {
             id: media
+            anchors.horizontalCenter: parent.horizontalCenter
         }
-    }
-
-    component Rect: StyledRect {
-        color: Colours.tPalette.m3surfaceContainer
     }
 }
