@@ -233,6 +233,8 @@ Item {
                 width: root.deform ? parent.width : root.fitted * root.sourceAspect
                 height: root.deform ? parent.height : root.fitted
                 source: root.activeSource
+                // Only the blurred glow uses this copy. Keep its decode size stable during animation.
+                sourceSize: Qt.size(256, 256)
                 fillMode: root.deform ? Image.Stretch : Image.PreserveAspectFit
                 asynchronous: true
             }
