@@ -1205,6 +1205,66 @@ QtObject {
             subPage: "dashboard"
         },
         {
+            label: qsTr("Relative width (%)"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Extra height (px)"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Profile card"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Weather card"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Clock card"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Calendar card"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("System resources card"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Player card"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Player on the left"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
+            label: qsTr("Extra card area width (px)"),
+            section: qsTr("Dashboard"),
+            pageIdx: 2,
+            subPage: "dashboard"
+        },
+        {
             label: qsTr("Dashboard"),
             section: qsTr("Dashboard"),
             pageIdx: 2,

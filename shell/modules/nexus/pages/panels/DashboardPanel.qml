@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../../dashboard/CardLayout.js" as Cards
 import QtQuick.Layouts
 import Quickshell
 import M3Shapes
@@ -13,6 +14,28 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
+
+    readonly property var cards: Config.dashboard.cards
+    readonly property var layoutState: Cards.read(cards)
+    readonly property var preview: Cards.arrange(cards, Tokens.sizes.dashboard, Tokens.spacing.medium)
+    readonly property var cardNames: ({weather: qsTr("Weather card"), profile: qsTr("Profile card"), clock: qsTr("Clock card"), calendar: qsTr("Calendar card"), resources: qsTr("System resources card"), media: qsTr("Player card")})
+    property string selection: ""
+    readonly property string selectedCard: preview.boxes[selection] ? selection : Object.keys(preview.boxes)[0]
+
+    function resizeCard(axis: string, value: int): void {
+        const state = Cards.read(cards);
+        state[axis][selectedCard] = value;
+        GlobalConfig.dashboard.cards.customLayout = JSON.stringify(state);
+    }
+
+    function swapCards(first: int, second: int): void {
+        const state = Cards.read(cards);
+        const key = state.order[first];
+        state.order[first] = state.order[second];
+        state.order[second] = key;
+        GlobalConfig.dashboard.cards.customLayout = JSON.stringify(state);
+    }
+    readonly property int visibleCards: [cards.profile, cards.weather, cards.clock, cards.calendar, cards.resources, cards.media].filter(Boolean).length
 
     readonly property list<MenuItem> dashboardShapeItems: [
         MenuItem {
@@ -135,6 +158,210 @@ PageBase {
             checked: Config.dashboard.showClockSeconds
             onToggled: GlobalConfig.dashboard.showClockSeconds = checked
         }
+        SectionHeader {
+            text: qsTr("Dashboard cards")
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: qsTr("Drag cards to swap them. Drag the player to either side. Select a card to resize it.")
+            wrapMode: Text.WordWrap
+            font: Tokens.font.body.small
+        }
+
+        Item {
+            id: canvas
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.medium
+            Layout.bottomMargin: Tokens.spacing.medium
+            implicitHeight: root.preview.height * ratio
+            readonly property real ratio: Math.min(width / root.preview.width, 280 / root.preview.height)
+            readonly property real leftEdge: (width - root.preview.width * ratio) / 2
+            property string targetKey: ""
+
+            Repeater {
+                model: ["weather", "profile", "clock", "calendar", "resources", "media"]
+                delegate: Rectangle {
+                    id: tile
+                    required property string modelData
+                    readonly property var box: root.preview.boxes[modelData]
+                    readonly property bool selected: root.selectedCard === modelData
+                    visible: !!box
+                    x: canvas.leftEdge + (box?.x ?? 0) * canvas.ratio
+                    y: (box?.y ?? 0) * canvas.ratio
+                    width: (box?.w ?? 0) * canvas.ratio
+                    height: (box?.h ?? 0) * canvas.ratio
+                    radius: Tokens.rounding.medium
+                    color: selected ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHighest
+                    border.width: canvas.targetKey === modelData || selected ? 2 : 0
+                    border.color: Colours.palette.m3primary
+                    transform: Translate { x: pointer.dx; y: pointer.dy }
+                    z: pointer.pressed ? 2 : 0
+                    opacity: pointer.pressed ? 0.8 : 1
+
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 4
+                        MaterialIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: ({weather: "cloud", profile: "person", clock: "schedule", calendar: "calendar_month", resources: "memory", media: "music_note"})[tile.modelData]
+                            color: tile.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        }
+                        StyledText {
+                            width: parent.width
+                            visible: width >= 85 && tile.height >= 56
+                            text: root.cardNames[tile.modelData]
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            font: Tokens.font.label.small
+                            color: tile.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        }
+                    }
+
+                    MouseArea {
+                        id: pointer
+                        anchors.fill: parent
+                        preventStealing: true
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property point start
+                        property real dx: 0
+                        property real dy: 0
+                        function clearDrag(): void {
+                            dx = dy = 0;
+                            canvas.targetKey = "";
+                        }
+                        onPressed: mouse => {
+                            start = mapToItem(canvas, mouse.x, mouse.y);
+                            root.selection = tile.modelData;
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return;
+                            const p = mapToItem(canvas, mouse.x, mouse.y);
+                            dx = p.x - start.x;
+                            dy = p.y - start.y;
+                            canvas.targetKey = Object.keys(root.preview.boxes).find(k => {
+                                const b = root.preview.boxes[k];
+                                const x = (p.x - canvas.leftEdge) / canvas.ratio;
+                                const y = p.y / canvas.ratio;
+                                return k !== tile.modelData && k !== "media" && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+                            }) ?? "";
+                        }
+                        onCanceled: clearDrag()
+                        onReleased: mouse => {
+                            const p = mapToItem(canvas, mouse.x, mouse.y);
+                            if (canvas.contains(p) && Math.hypot(dx, dy) > 5) {
+                                if (tile.modelData === "media")
+                                    GlobalConfig.dashboard.cards.mediaLeft = p.x < canvas.width / 2;
+                                else if (canvas.targetKey)
+                                    root.swapCards(root.layoutState.order.indexOf(tile.modelData), root.layoutState.order.indexOf(canvas.targetKey));
+                            }
+                            clearDrag();
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionHeader { text: root.cardNames[root.selectedCard] }
+        StepperRow {
+            first: true
+            label: qsTr("Relative width (%)")
+            from: 75
+            to: 150
+            stepSize: 5
+            value: 100 + root.layoutState.sizes[root.selectedCard]
+            enabled: root.selectedCard === "media" || Object.values(root.preview.boxes).filter(b => b !== root.preview.boxes.media && b.y === root.preview.boxes[root.selectedCard].y).length > 1
+            onMoved: v => root.resizeCard("sizes", v - 100)
+        }
+        StepperRow {
+            last: true
+            label: qsTr("Extra height (px)")
+            from: 0
+            to: 100
+            stepSize: 5
+            value: root.layoutState.heights[root.selectedCard]
+            onMoved: v => root.resizeCard("heights", v)
+        }
+
+        SectionHeader { text: qsTr("Visible cards") }
+
+        ToggleRow {
+            first: true
+            text: qsTr("Profile card")
+            checked: root.cards.profile
+            enabled: !checked || root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.profile = checked
+        }
+        ToggleRow {
+            text: qsTr("Weather card")
+            checked: root.cards.weather
+            enabled: !checked || root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.weather = checked
+        }
+        ToggleRow {
+            text: qsTr("Clock card")
+            checked: root.cards.clock
+            enabled: !checked || root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.clock = checked
+        }
+        ToggleRow {
+            text: qsTr("Calendar card")
+            checked: root.cards.calendar
+            enabled: !checked || root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.calendar = checked
+        }
+        ToggleRow {
+            text: qsTr("System resources card")
+            checked: root.cards.resources
+            enabled: !checked || root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.resources = checked
+        }
+        ToggleRow {
+            last: true
+            text: qsTr("Player card")
+            checked: root.cards.media
+            enabled: !checked || root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.media = checked
+        }
+
+        SectionHeader {
+            text: qsTr("Card layout")
+        }
+
+        ToggleRow {
+            first: true
+            text: qsTr("Player on the left")
+            checked: root.cards.mediaLeft
+            enabled: root.cards.media && root.visibleCards > 1
+            onToggled: GlobalConfig.dashboard.cards.mediaLeft = checked
+        }
+        RowButton {
+            text: qsTr("Reverse the top row")
+            icon: "swap_horiz"
+            disabled: !root.layoutState.order.slice(0, 2).every(k => root.cards[k])
+            onClicked: root.swapCards(0, 1)
+        }
+        RowButton {
+            text: qsTr("Reverse the bottom row")
+            icon: "swap_horiz"
+            disabled: root.layoutState.order.slice(2).filter(k => root.cards[k]).length < 2
+            onClicked: root.swapCards(2, 4)
+        }
+        StepperRow {
+            label: qsTr("Extra card area width (px)")
+            value: root.cards.extraWidth
+            from: 0
+            to: 100
+            stepSize: 10
+            onMoved: v => GlobalConfig.dashboard.cards.extraWidth = v
+        }
+        RowButton {
+            last: true
+            text: qsTr("Restore default cards and layout")
+            icon: "restart_alt"
+            onClicked: GlobalConfig.dashboard.resetOption("cards")
+        }
+
         SectionHeader {
             text: qsTr("Tabs")
         }

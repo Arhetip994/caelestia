@@ -5310,6 +5310,74 @@
 <context>
     <name>DashboardPanel</name>
     <message>
+        <source>Drag cards to swap them. Drag the player to either side. Select a card to resize it.</source>
+        <translation>Перетащите карточку на другую, чтобы поменять их местами. Плеер можно переместить к любому краю. Выберите карточку, чтобы изменить её размер.</translation>
+    </message>
+    <message>
+        <source>Relative width (%)</source>
+        <translation>Относительная ширина (%)</translation>
+    </message>
+    <message>
+        <source>Extra height (px)</source>
+        <translation>Дополнительная высота (пикс.)</translation>
+    </message>
+    <message>
+        <source>Visible cards</source>
+        <translation>Видимые карточки</translation>
+    </message>
+    <message>
+        <source>Reverse the top row</source>
+        <translation>Поменять местами карточки верхнего ряда</translation>
+    </message>
+    <message>
+        <source>Dashboard cards</source>
+        <translation>Карточки главной вкладки</translation>
+    </message>
+    <message>
+        <source>Profile card</source>
+        <translation>Карточка профиля</translation>
+    </message>
+    <message>
+        <source>Weather card</source>
+        <translation>Карточка погоды</translation>
+    </message>
+    <message>
+        <source>Clock card</source>
+        <translation>Карточка часов</translation>
+    </message>
+    <message>
+        <source>Calendar card</source>
+        <translation>Карточка календаря</translation>
+    </message>
+    <message>
+        <source>System resources card</source>
+        <translation>Карточка системных ресурсов</translation>
+    </message>
+    <message>
+        <source>Player card</source>
+        <translation>Карточка плеера</translation>
+    </message>
+    <message>
+        <source>Card layout</source>
+        <translation>Расположение карточек</translation>
+    </message>
+    <message>
+        <source>Player on the left</source>
+        <translation>Плеер слева</translation>
+    </message>
+    <message>
+        <source>Reverse the bottom row</source>
+        <translation>Обратный порядок в нижнем ряду</translation>
+    </message>
+    <message>
+        <source>Extra card area width (px)</source>
+        <translation>Дополнительная ширина блока карточек (пикс.)</translation>
+    </message>
+    <message>
+        <source>Restore default cards and layout</source>
+        <translation>Восстановить исходный набор и расположение карточек</translation>
+    </message>
+    <message>
         <location filename="../modules/nexus/pages/panels/DashboardPanel.qml" line="+21"/>
         <source>Circle</source>
         <translation>Круг</translation>
@@ -12611,6 +12679,50 @@ Click to continue</source>
 </context>
 <context>
     <name>PageRowIndex</name>
+    <message>
+        <source>Relative width (%)</source>
+        <translation>Относительная ширина (%)</translation>
+    </message>
+    <message>
+        <source>Extra height (px)</source>
+        <translation>Дополнительная высота (пикс.)</translation>
+    </message>
+    <message>
+        <source>Profile card</source>
+        <translation>Карточка профиля</translation>
+    </message>
+    <message>
+        <source>Weather card</source>
+        <translation>Карточка погоды</translation>
+    </message>
+    <message>
+        <source>Clock card</source>
+        <translation>Карточка часов</translation>
+    </message>
+    <message>
+        <source>Calendar card</source>
+        <translation>Карточка календаря</translation>
+    </message>
+    <message>
+        <source>System resources card</source>
+        <translation>Карточка системных ресурсов</translation>
+    </message>
+    <message>
+        <source>Player card</source>
+        <translation>Карточка плеера</translation>
+    </message>
+    <message>
+        <source>Player on the left</source>
+        <translation>Плеер слева</translation>
+    </message>
+    <message>
+        <source>Reverse the bottom row</source>
+        <translation>Обратный порядок в нижнем ряду</translation>
+    </message>
+    <message>
+        <source>Extra card area width (px)</source>
+        <translation>Дополнительная ширина блока карточек (пикс.)</translation>
+    </message>
     <message>
         <location filename="../modules/nexus/PageRowIndex.qml" line="+12"/>
         <source>Enabled plugins</source>
