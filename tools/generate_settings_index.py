@@ -23,6 +23,8 @@ import re
 import sys
 from pathlib import Path
 
+from check_nexus_registry import PAGE_URL
+
 ROOT = Path(__file__).resolve().parents[1]
 NEXUS = ROOT / "shell" / "modules" / "nexus"
 PAGES = NEXUS / "pages"
@@ -85,14 +87,14 @@ def component_slots() -> dict[str, list[tuple[int, str]]]:
         pages = extract_blocks(cat, "Page")
         for p in pages:
             pk_match = re.search(r'key:\s*"([^"]+)"', p)
-            comp_match = re.search(r"Component\s*\{\s*(\w+)\s*\{", p)
+            comp_match = PAGE_URL.search(p)
             if pk_match and comp_match:
-                slots.setdefault(comp_match.group(1), []).append((cat_idx, pk_match.group(1)))
+                slots.setdefault(Path(comp_match.group(1)).stem, []).append((cat_idx, pk_match.group(1)))
             for s in extract_blocks(p, "SubPage"):
                 sk_match = re.search(r'key:\s*"([^"]+)"', s)
-                scomp_match = re.search(r"Component\s*\{\s*(\w+)\s*\{", s)
+                scomp_match = PAGE_URL.search(s)
                 if sk_match and scomp_match:
-                    slots.setdefault(scomp_match.group(1), []).append((cat_idx, sk_match.group(1)))
+                    slots.setdefault(Path(scomp_match.group(1)).stem, []).append((cat_idx, sk_match.group(1)))
     return slots
 
 

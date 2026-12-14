@@ -24,7 +24,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NEXUS = ROOT / "shell" / "modules" / "nexus"
 REGISTRY = NEXUS / "PageCompRegistry.qml"
-PAGES_DIR = NEXUS / "pages"
 
 
 def extract_blocks(text: str, block_name: str) -> list[str]:
@@ -45,13 +44,19 @@ def extract_blocks(text: str, block_name: str) -> list[str]:
     return blocks
 
 
-def page_files() -> dict[str, Path]:
-    return {path.stem: path for path in PAGES_DIR.rglob("*.qml")}
+PAGE_URL = re.compile(r'component:\s*Qt\.resolvedUrl\("(pages/(?:\w+/)*\w+\.qml)"\)')
+
+
+def check_component(block: str, label: str, errors: list[str]) -> None:
+    match = PAGE_URL.search(block.split("SubPage {", 1)[0])
+    if not match:
+        errors.append(f"{label} missing page URL")
+    elif not (NEXUS / match.group(1)).is_file():
+        errors.append(f"{label} file not found: {match.group(1)}")
 
 
 def check() -> list[str]:
     content = REGISTRY.read_text(encoding="utf-8")
-    files = page_files()
     errors: list[str] = []
 
     # 1. Check for legacy slot artifacts in the registry
@@ -141,13 +146,7 @@ def check() -> list[str]:
             if not kw_match or not re.findall(r'"([^"]+)"', kw_match.group(1)):
                 errors.append(f"Page '{pk}' missing or empty keywords array")
 
-            comp_match = re.search(r"Component\s*\{\s*(\w+)\s*\{", page)
-            if not comp_match:
-                errors.append(f"Page '{pk}' missing component instantiation")
-            else:
-                comp_name = comp_match.group(1)
-                if comp_name not in files:
-                    errors.append(f"Page '{pk}' component '{comp_name}.qml' not found in pages dir")
+            check_component(page, f"Page '{pk}'", errors)
 
             for sub in extract_blocks(page, "SubPage"):
                 sk_match = re.search(r'key:\s*"([^"]+)"', sub)
@@ -166,13 +165,7 @@ def check() -> list[str]:
                 if not skw_match or not re.findall(r'"([^"]+)"', skw_match.group(1)):
                     errors.append(f"SubPage '{sk}' missing or empty keywords array")
 
-                scomp_match = re.search(r"Component\s*\{\s*(\w+)\s*\{", sub)
-                if not scomp_match:
-                    errors.append(f"SubPage '{sk}' missing component instantiation")
-                else:
-                    scomp_name = scomp_match.group(1)
-                    if scomp_name not in files:
-                        errors.append(f"SubPage '{sk}' component '{scomp_name}.qml' not found in pages dir")
+                check_component(sub, f"SubPage '{sk}'", errors)
 
         cat_page_map[cat_key] = this_cat_keys
 
