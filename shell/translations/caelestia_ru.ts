@@ -11534,6 +11534,18 @@ Click to continue</source>
 <context>
     <name>PageCompRegistry</name>
     <message>
+        <source>Fork Settings</source>
+        <translation>Настройки форка</translation>
+    </message>
+    <message>
+        <source>Icon grid and preferred display</source>
+        <translation>Сетка значков и выбор монитора</translation>
+    </message>
+    <message>
+        <source>Customize desktop icons and choose where new items appear</source>
+        <translation>Настройте значки рабочего стола и выберите монитор для новых элементов</translation>
+    </message>
+    <message>
         <location filename="../modules/nexus/PageCompRegistry.qml" line="+45"/>
         <source>Appearance</source>
         <translation>Внешний вид</translation>
@@ -12722,6 +12734,26 @@ Click to continue</source>
     <message>
         <source>Extra card area width (px)</source>
         <translation>Дополнительная ширина блока карточек (пикс.)</translation>
+    </message>
+    <message>
+        <source>Fork Settings</source>
+        <translation>Настройки форка</translation>
+    </message>
+    <message>
+        <source>Compact rows</source>
+        <translation>Компактные ряды</translation>
+    </message>
+    <message>
+        <source>Turn off to use the original Caelestia grid spacing on all displays</source>
+        <translation>Отключите, чтобы вернуть исходный интервал между рядами Caelestia на всех мониторах</translation>
+    </message>
+    <message>
+        <source>Round icon corners</source>
+        <translation>Скруглять углы значков</translation>
+    </message>
+    <message>
+        <source>Show file thumbnails</source>
+        <translation>Показывать миниатюры файлов</translation>
     </message>
     <message>
         <location filename="../modules/nexus/PageRowIndex.qml" line="+12"/>
@@ -22894,6 +22926,57 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
         <location line="+2"/>
         <source>Unknown</source>
         <translation>Неизвестно</translation>
+    </message>
+</context>
+<context>
+    <name>ForkSettingsPage</name>
+    <message>
+        <source>Fork Settings</source>
+        <translation>Настройки форка</translation>
+    </message>
+    <message>
+        <source>Desktop icons</source>
+        <translation>Значки рабочего стола</translation>
+    </message>
+    <message>
+        <source>Compact rows</source>
+        <translation>Компактные ряды</translation>
+    </message>
+    <message>
+        <source>Turn off to use the original Caelestia grid spacing on all displays</source>
+        <translation>Отключите, чтобы вернуть исходный интервал между рядами Caelestia на всех мониторах</translation>
+    </message>
+    <message>
+        <source>Round icon corners</source>
+        <translation>Скруглять углы значков</translation>
+    </message>
+    <message>
+        <source>Show file thumbnails</source>
+        <translation>Показывать миниатюры файлов</translation>
+    </message>
+    <message>
+        <source>Display for new desktop items</source>
+        <translation>Монитор для новых элементов рабочего стола</translation>
+    </message>
+    <message>
+        <source>First available display</source>
+        <translation>Первый доступный монитор</translation>
+    </message>
+    <message>
+        <source>Used until %1 reconnects</source>
+        <translation>Используется до повторного подключения %1</translation>
+    </message>
+    <message>
+        <source>Existing items keep their display assignments</source>
+        <translation>Уже размещённые элементы останутся на своих мониторах</translation>
+    </message>
+    <message>
+        <source>Restore fork defaults</source>
+        <translation>Вернуть настройки форка по умолчанию</translation>
+    </message>
+    <message>
+        <source>Use compact rows, rounded icons, thumbnails and DP-3 when available</source>
+        <translation>Включить компактные ряды, скругление и миниатюры, выбрать DP-3 при наличии</translation>
     </message>
 </context>
 </TS>

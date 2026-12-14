@@ -24,6 +24,8 @@ Singleton {
     // Widget id -> { type, size: { w, h }, config: {}, locked?: bool }.
     property var widgets: ({})
     property int iconSize: 64
+    property bool compactRows: true
+    property string preferredScreen: "DP-3"
     property bool autoArrange: false
     // Clip full-colour icons to a rounded square.
     property bool roundIcons: true
@@ -164,6 +166,16 @@ Singleton {
         scheduleSave();
     }
 
+    function setCompactRows(compact: bool): void {
+        compactRows = compact;
+        scheduleSave();
+    }
+
+    function setPreferredScreen(name: string): void {
+        preferredScreen = name;
+        scheduleSave();
+    }
+
     function setIconSize(size: int): void {
         if (iconSizes.indexOf(size) === -1 || size === iconSize)
             return;
@@ -298,6 +310,8 @@ Singleton {
             }
             const prefs = (data.prefs && typeof data.prefs === "object") ? data.prefs : {};
             const resolvedIconSize = prefs.iconSize ?? data.iconSize ?? data.icon_size;
+            compactRows = prefs.compactRows !== false;
+            preferredScreen = typeof prefs.preferredScreen === "string" ? prefs.preferredScreen : "DP-3";
             if (iconSizes.indexOf(resolvedIconSize) !== -1)
                 iconSize = resolvedIconSize;
             if (prefs.autoArrange !== undefined)
@@ -415,7 +429,7 @@ Singleton {
             });
         return JSON.stringify({
             version: 2,
-            prefs: { iconSize, autoArrange, sortKey, roundIcons, showPreviews, widgetOutlines, defaultsSeeded },
+            prefs: { iconSize, compactRows, preferredScreen, autoArrange, sortKey, roundIcons, showPreviews, widgetOutlines, defaultsSeeded },
             items,
             groups: groupList,
             widgets: widgetList

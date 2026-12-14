@@ -70,11 +70,11 @@ Item {
     readonly property real effectiveScale: Math.max(0.75, Math.min(2.0, resolutionScale))
     readonly property int iconSize: Math.round(DesktopLayout.iconSize * effectiveScale)
     readonly property int cellWidth: Math.round(iconSize + 36 * effectiveScale)
-    readonly property int cellHeight: Math.round(iconSize + 40 * effectiveScale)
+    readonly property int cellHeight: Math.round(iconSize + (DesktopLayout.compactRows ? 40 : 56) * effectiveScale)
     readonly property int cols: Math.max(1, Math.floor(gridItem.areaWidth / cellWidth))
     readonly property int rows: Math.max(1, Math.floor(gridItem.areaHeight / cellHeight))
-    readonly property bool isPrimaryScreen: Screens.screens.some(s => s.name === "DP-3")
-        ? screenData.name === "DP-3"
+    readonly property bool isPrimaryScreen: DesktopLayout.preferredScreen !== "" && Screens.screens.some(s => s.name === DesktopLayout.preferredScreen)
+        ? screenData.name === DesktopLayout.preferredScreen
         : Screens.screens.length > 0 && Screens.screens[0].name === screenData.name
     readonly property bool gridReady: gridItem.areaWidth > 0 && gridItem.areaHeight > 0
     readonly property bool folderReady: folderModel.status === FolderListModel.Ready
@@ -1785,6 +1785,7 @@ Item {
             DesktopLayout.seedDefaults(cols, rows, screenData.name);
         refitTimer.restart();
     }
+    onIsPrimaryScreenChanged: Qt.callLater(syncEntries)
     onFolderReadyChanged: Qt.callLater(syncEntries)
     onGridReadyChanged: {
         if (gridReady && isPrimaryScreen)

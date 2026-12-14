@@ -1839,6 +1839,25 @@ QtObject {
             subPage: "focus"
         },
         {
+            label: qsTr("Compact rows"),
+            description: qsTr("Turn off to use the original Caelestia grid spacing on all displays"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
+            label: qsTr("Round icon corners"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
+            label: qsTr("Show file thumbnails"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
             label: qsTr("Enable automatically"),
             description: qsTr("Turn on game mode when a target window is focused or running"),
             section: qsTr("Game Mode"),

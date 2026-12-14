@@ -166,6 +166,17 @@ QtObject {
             }
 
             Page {
+                key: "forkSettings"
+                label: qsTr("Fork Settings")
+                icon: "tune"
+                status: qsTr("Icon grid and preferred display")
+                description: qsTr("Customize desktop icons and choose where new items appear")
+                enabled: !Config.background.disableQuickshellDesktop
+                keywords: ["fork", "custom", "grid", "monitor", "форк", "сетка", "монитор", "значки"]
+                component: Qt.resolvedUrl("pages/desktop/ForkSettingsPage.qml").toString()
+            }
+
+            Page {
                 key: "desktopAddons"
                 label: qsTr("Desktop Addons")
                 icon: "extension"
