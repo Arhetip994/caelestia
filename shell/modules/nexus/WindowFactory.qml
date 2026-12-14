@@ -68,20 +68,7 @@ Singleton {
         id: dummy
     }
 
-    // building the window costs seconds of CPU, so it is built once while idle and then only hidden/shown
-    Timer {
-        running: true
-        interval: 8000
-        onTriggered: {
-            if (root.openWindow)
-                return;
-            root.openWindow = nexusComp.createObject(dummy, {
-                visible: false
-            });
-            Logger.mark("nexus=created");
-        }
-    }
-
+    // Create on first use. Hiding the window keeps navigation state for subsequent opens.
     Component {
         id: nexusComp
 
