@@ -89,6 +89,9 @@ Scope {
                     anchors.fill: parent
                     source: root.wallpaper.startsWith("file://") ? root.wallpaper : `file://${root.wallpaper}`
                     fillMode: Image.PreserveAspectCrop
+                    // Share one preloaded image across outputs. The 64px blur
+                    // runs at window resolution and needs little source detail.
+                    sourceSize: Qt.size(1024, 1024)
                     asynchronous: true
                     layer.enabled: true
                     layer.effect: MultiEffect {
