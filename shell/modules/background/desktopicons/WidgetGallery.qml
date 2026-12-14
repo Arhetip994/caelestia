@@ -70,7 +70,8 @@ Item {
                 columnSpacing: Tokens.spacing.small
 
                 Repeater {
-                    model: root.controller?.widgetCatalog?.types ?? []
+                    // Keep the grid in place until the closing animation ends.
+                    model: root.open || root.visible ? root.controller?.widgetCatalog?.types ?? [] : []
 
                     StyledRect {
                         id: card
