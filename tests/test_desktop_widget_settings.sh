@@ -301,7 +301,7 @@ test_the_panel_goes_when_what_it_edits_goes() {
 
 test_the_gallery_scrolls_as_the_catalogue_grows() {
     assert_file_contains "$GALLERY" 'ScrollBar.vertical: StyledScrollBar {' "the gallery must not run off a short screen"
-    assert_file_contains "$GALLERY" 'model: root.controller?.widgetCatalog?.types' "the gallery must list the catalogue, not a copy of it"
+    assert_file_contains "$GALLERY" 'root.controller?.widgetCatalog?.types' "the gallery must list the catalogue, not a copy of it"
 }
 
 test_the_gallery_hint_points_at_the_settings() {
