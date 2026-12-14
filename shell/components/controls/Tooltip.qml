@@ -18,10 +18,11 @@ Popup {
     // cannot draw itself off the edge of whatever it was anchored to. The floor keeps the
     // width inside the parent, which is what lets updatePosition clamp in one step.
     readonly property real _maxContentWidth: {
-        if (!root.parent || root.parent.width <= 0)
+        if (!root.target || !root.parent || root.parent.width <= 0)
             return 360;
-        const available = root.parent.width - Tokens.padding.medium * 4;
-        return Math.max(Tokens.padding.medium, Math.min(available, 360));
+        const inset = root.target.Tokens.padding.medium;
+        const available = root.parent.width - inset * 4;
+        return Math.max(inset, Math.min(available, 360));
     }
 
     property bool tooltipVisible: false
@@ -51,14 +52,14 @@ Popup {
 
             let newX = targetCenterX - tooltipWidth / 2;
 
-            let newY = targetPos.y - tooltipHeight - Tokens.spacing.small;
+            let newY = targetPos.y - tooltipHeight - target.Tokens.spacing.small;
 
-            const padding = Tokens.padding.medium;
+            const padding = target.Tokens.padding.medium;
             newX = CUtils.clamp(newX, padding, parent.width - tooltipWidth - padding);
             // Above the target by default; below it when there is no room above (a
             // top bar's widgets), so a tooltip never lands off the screen.
             if (newY < padding) {
-                newY = CUtils.clamp(targetPos.y + target.height + Tokens.spacing.small, padding, parent.height - tooltipHeight - padding);
+                newY = CUtils.clamp(targetPos.y + target.height + target.Tokens.spacing.small, padding, parent.height - tooltipHeight - padding);
             }
 
             x = newX;
