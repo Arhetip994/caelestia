@@ -13,6 +13,8 @@ import re
 import sys
 from pathlib import Path
 
+from check_nexus_registry import PAGE_URL
+
 ROOT = Path(__file__).resolve().parents[1]
 NEXUS = ROOT / "shell" / "modules" / "nexus"
 PAGES = NEXUS / "pages"
@@ -20,7 +22,6 @@ REGISTRY = NEXUS / "PageCompRegistry.qml"
 
 TITLE = re.compile(r'^ {4}title: qsTr\("([^"]*)"\)', re.M)
 LABEL = re.compile(r'label:\s*qsTr\("([^"]+)"\)')
-COMP = re.compile(r'Component\s*\{\s*(\w+)\s*\{')
 
 
 def extract_blocks(text: str, block_name: str) -> list[str]:
@@ -60,12 +61,12 @@ def check() -> list[str]:
         pages = extract_blocks(cat, "Page")
         for page in pages:
             label_match = LABEL.search(page)
-            comp_match = COMP.search(page)
+            comp_match = PAGE_URL.search(page)
             if not label_match or not comp_match:
                 continue
 
             label = label_match.group(1)
-            comp = comp_match.group(1)
+            comp = Path(comp_match.group(1)).stem
             path = files.get(comp)
             if not path:
                 errors.append(f"Category {cat_idx}: component {comp} not found in pages dir")

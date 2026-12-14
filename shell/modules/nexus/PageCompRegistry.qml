@@ -9,16 +9,8 @@ import qs.components
 import qs.services
 import qs.modules.nexus.common
 import qs.modules.nexus.pages
-import qs.modules.nexus.pages.apps
-import qs.modules.nexus.pages.audio
-import qs.modules.nexus.pages.bluetooth
+// Register sibling types used by dynamically loaded desktop and taskbar pages.
 import qs.modules.nexus.pages.desktop
-import qs.modules.nexus.pages.display
-import qs.modules.nexus.pages.network
-import qs.modules.nexus.pages.panels
-import qs.modules.nexus.pages.services
-import qs.modules.nexus.pages.startup
-import qs.modules.nexus.pages.wallandstyle
 import qs.modules.nexus.pages.panels.taskbar
 
 QtObject {
@@ -54,19 +46,19 @@ QtObject {
                 status: qsTr("Browse and select wallpapers")
                 description: qsTr("Browse local wallpapers, online sources, and collections")
                 keywords: ["wallpaper", "background", "image", "photo"]
-                component: Component { WallpaperSelect {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/WallpaperSelect.qml").toString()
 
                 SubPage {
                     key: "wallpaperCategory"
                     label: qsTr("Wallpaper Category")
                     keywords: ["category", "collection", "tags"]
-                    component: Component { WallpaperCategory {} }
+                    component: Qt.resolvedUrl("pages/wallandstyle/WallpaperCategory.qml").toString()
                 }
                 SubPage {
                     key: "wallhaven"
                     label: qsTr("Wallhaven")
                     keywords: ["wallhaven", "download", "online", "search"]
-                    component: Component { WallhavenPage {} }
+                    component: Qt.resolvedUrl("pages/wallandstyle/WallhavenPage.qml").toString()
                 }
             }
 
@@ -78,7 +70,7 @@ QtObject {
                 status: qsTr("Wallhaven, online wallpapers, tags and filters")
                 description: qsTr("Community wallpaper sources, tag filters, and downloads")
                 keywords: ["library", "community", "wallhaven", "online", "tags"]
-                component: Component { LibraryAndCommunityPage {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/LibraryAndCommunityPage.qml").toString()
             }
 
             Page {
@@ -89,7 +81,7 @@ QtObject {
                 status: Wallpapers.hasSkwd ? qsTr("Configure wallpaper engine, mixer, and effects") : qsTr("Configure scaling, recoloring, video playback, and slideshows")
                 description: qsTr("Configure wallpaper engine, scaling, slideshow timing, and video playback")
                 keywords: ["filters", "thumbnails", "scaling", "video", "slideshow"]
-                component: Component { WallpaperSettingsPage {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/WallpaperSettingsPage.qml").toString()
             }
 
             Page {
@@ -100,7 +92,7 @@ QtObject {
                 status: qsTr("Wallpaper sync and lock screen settings")
                 description: qsTr("Configure lock screen wallpaper sync and biometric fingerprint unlocking")
                 keywords: ["lock", "wallpaper sync", "screen lock", "fingerprint", "biometric"]
-                component: Component { LockScreenPage {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/LockScreenPage.qml").toString()
             }
 
             Page {
@@ -111,13 +103,13 @@ QtObject {
                 status: qsTr("Caelestia owns color management and not skwd-wall.")
                 description: qsTr("Material You color palette, scheme styles, and accent colors")
                 keywords: ["accent", "palette", "scheme", "theme", "color"]
-                component: Component { ColourSelect {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/ColourSelect.qml").toString()
 
                 SubPage {
                     key: "advancedColors"
                     label: qsTr("Advanced Colors")
                     keywords: ["advanced", "contrast", "saturation", "matugen", "intensity"]
-                    component: Component { AdvancedColorsPage {} }
+                    component: Qt.resolvedUrl("pages/wallandstyle/AdvancedColorsPage.qml").toString()
                 }
             }
 
@@ -129,7 +121,7 @@ QtObject {
                 status: qsTr("Islands, Pitch Black, Transparency")
                 description: qsTr("UI blur, opacity, pitch black bezel mode, fonts, and corner radius")
                 keywords: ["theme", "effects", "blur", "opacity", "corner radius", "font", "monospace", "bezel"]
-                component: Component { AppearancePage {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/AppearancePage.qml").toString()
             }
 
             Page {
@@ -140,7 +132,7 @@ QtObject {
                 status: PerformancePresets.hasSnapshot ? qsTr("Preset active — restore available") : qsTr("Visual presets")
                 description: qsTr("Quality and performance presets for transparency, blur, animations and the compositor's effects")
                 keywords: ["performance", "preset", "graphics", "quality", "blur", "transparency", "animations", "fps"]
-                component: Component { PerformancePage {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/PerformancePage.qml").toString()
             }
 
             Page {
@@ -151,7 +143,7 @@ QtObject {
                 status: GlobalConfig.nexus.sidePane ? qsTr("3-pane layout") : qsTr("2-pane layout")
                 description: qsTr("Nexus window layout and subcategory side pane")
                 keywords: ["nexus", "layout", "sidepane", "subpanel", "side pane", "settings window"]
-                component: Component { NexusSettingsPage {} }
+                component: Qt.resolvedUrl("pages/wallandstyle/NexusSettingsPage.qml").toString()
             }
         },
 
@@ -170,7 +162,7 @@ QtObject {
                 status: Config.background.disableQuickshellDesktop ? qsTr("Disabled (Plasma)") : (Config.background.desktopIconsEnabled ? qsTr("Icons enabled") : qsTr("Icons disabled"))
                 description: qsTr("Plasma desktop integration, desktop icons, and widget layout")
                 keywords: ["plasma", "icons", "desktop", "integration"]
-                component: Component { DesktopSettingsPage {} }
+                component: Qt.resolvedUrl("pages/desktop/DesktopSettingsPage.qml").toString()
             }
 
             Page {
@@ -181,7 +173,7 @@ QtObject {
                 description: qsTr("Audio visualizer, wallpaper clock, auto-hide, and desktop widgets")
                 enabled: !Config.background.disableQuickshellDesktop
                 keywords: ["visualiser", "addons", "widgets", "clock"]
-                component: Component { DesktopAddonsPage {} }
+                component: Qt.resolvedUrl("pages/desktop/DesktopAddonsPage.qml").toString()
             }
 
             Page {
@@ -192,7 +184,7 @@ QtObject {
                 description: qsTr("Customize desktop context menu entries, actions, and tools")
                 enabled: !Config.background.disableQuickshellDesktop
                 keywords: ["menu", "context", "right click", "desktop actions"]
-                component: Component { ContextMenuPage {} }
+                component: Qt.resolvedUrl("pages/desktop/ContextMenuPage.qml").toString()
             }
 
             Page {
@@ -202,7 +194,7 @@ QtObject {
                 status: Config.general.krohnkiteEnabled ? qsTr("Enabled (Krohnkite)") : qsTr("Disabled")
                 description: qsTr("Automatic window tiling, Krohnkite layout rules, and floating exceptions")
                 keywords: ["krohnkite", "tiling", "layouts", "floating", "windows"]
-                component: Component { KrohnkitePage {} }
+                component: Qt.resolvedUrl("pages/desktop/KrohnkitePage.qml").toString()
             }
         },
 
@@ -221,7 +213,7 @@ QtObject {
                 status: Config.dashboard.enabled ? qsTr("Enabled") : qsTr("Disabled")
                 description: qsTr("Performance monitor, media visualizer, and dashboard clock widgets")
                 keywords: ["dashboard", "performance widgets", "stats", "clock"]
-                component: Component { DashboardPanel {} }
+                component: Qt.resolvedUrl("pages/panels/DashboardPanel.qml").toString()
             }
 
             Page {
@@ -231,25 +223,25 @@ QtObject {
                 status: Config.bar.persistent ? qsTr("Always visible") : Config.bar.showOnHover ? qsTr("Reveal on hover") : qsTr("Reveal on drag")
                 description: qsTr("Bar position, visibility behavior, workspaces, tray, and dock modules")
                 keywords: ["taskbar", "bar", "dock", "tray", "workspaces", "position"]
-                component: Component { TaskbarPanel {} }
+                component: Qt.resolvedUrl("pages/panels/TaskbarPanel.qml").toString()
 
-                SubPage { key: "barComponents"; label: qsTr("Components"); keywords: ["widgets", "components", "reorder"]; Component { BarComponents {} } }
-                SubPage { key: "barWorkspaces"; label: qsTr("Workspaces"); keywords: ["workspaces", "indicators"]; Component { BarWorkspaces {} } }
-                SubPage { key: "barAppMenu"; label: qsTr("App menu"); keywords: ["app", "menu", "window", "application"]; Component { BarAppMenu {} } }
-                SubPage { key: "barGreeter"; label: qsTr("Greeter"); keywords: ["greeting", "popout", "slideshow"]; Component { BarGreeter {} } }
-                SubPage { key: "barTray"; label: qsTr("Tray"); keywords: ["system tray", "icons", "pin"]; Component { BarTray {} } }
-                SubPage { key: "barStatusIcons"; label: qsTr("Status Icons"); keywords: ["indicators", "bar"]; Component { BarStatusIcons {} } }
-                SubPage { key: "barClock"; label: qsTr("Clock"); keywords: ["date", "time", "seconds"]; Component { BarClock {} } }
-                SubPage { key: "barDock"; label: qsTr("Dock"); keywords: ["dock", "pinned", "apps", "grouping"]; Component { BarDock {} } }
-                SubPage { key: "barGithub"; label: qsTr("GitHub"); keywords: ["github", "contributions", "token"]; Component { BarGithub {} } }
-                SubPage { key: "barPreviewScales"; label: qsTr("Preview Scales"); keywords: ["scale", "offsets"]; Component { BarPreviewScales {} } }
-                SubPage { key: "taskbarElements"; label: qsTr("Elements & Modules"); keywords: ["modules", "elements"]; Component { TaskbarElements {} } }
-                SubPage { key: "barUpdates"; label: qsTr("Updates Indicator"); keywords: ["updates", "indicator"]; Component { BarUpdates {} } }
-                SubPage { key: "barMedia"; label: qsTr("Media"); keywords: ["media", "player", "music"]; Component { BarMedia {} } }
-                SubPage { key: "barWeather"; label: qsTr("Weather"); keywords: ["weather", "temperature", "forecast"]; Component { BarWeather {} } }
-                SubPage { key: "barPerformance"; label: qsTr("Performance"); keywords: ["cpu", "gpu", "ram", "memory"]; Component { BarPerformance {} } }
-                SubPage { key: "barScreenCapture"; label: qsTr("Screen Capture"); keywords: ["screenshot", "recording"]; Component { BarScreenCapture {} } }
-                SubPage { key: "barKeepAwake"; label: qsTr("Keep Awake"); keywords: ["idle", "sleep", "caffeine"]; Component { BarKeepAwake {} } }
+                SubPage { key: "barComponents"; label: qsTr("Components"); keywords: ["widgets", "components", "reorder"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarComponents.qml").toString() }
+                SubPage { key: "barWorkspaces"; label: qsTr("Workspaces"); keywords: ["workspaces", "indicators"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarWorkspaces.qml").toString() }
+                SubPage { key: "barAppMenu"; label: qsTr("App menu"); keywords: ["app", "menu", "window", "application"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarAppMenu.qml").toString() }
+                SubPage { key: "barGreeter"; label: qsTr("Greeter"); keywords: ["greeting", "popout", "slideshow"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarGreeter.qml").toString() }
+                SubPage { key: "barTray"; label: qsTr("Tray"); keywords: ["system tray", "icons", "pin"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarTray.qml").toString() }
+                SubPage { key: "barStatusIcons"; label: qsTr("Status Icons"); keywords: ["indicators", "bar"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarStatusIcons.qml").toString() }
+                SubPage { key: "barClock"; label: qsTr("Clock"); keywords: ["date", "time", "seconds"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarClock.qml").toString() }
+                SubPage { key: "barDock"; label: qsTr("Dock"); keywords: ["dock", "pinned", "apps", "grouping"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarDock.qml").toString() }
+                SubPage { key: "barGithub"; label: qsTr("GitHub"); keywords: ["github", "contributions", "token"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarGithub.qml").toString() }
+                SubPage { key: "barPreviewScales"; label: qsTr("Preview Scales"); keywords: ["scale", "offsets"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarPreviewScales.qml").toString() }
+                SubPage { key: "taskbarElements"; label: qsTr("Elements & Modules"); keywords: ["modules", "elements"]; component: Qt.resolvedUrl("pages/panels/taskbar/TaskbarElements.qml").toString() }
+                SubPage { key: "barUpdates"; label: qsTr("Updates Indicator"); keywords: ["updates", "indicator"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarUpdates.qml").toString() }
+                SubPage { key: "barMedia"; label: qsTr("Media"); keywords: ["media", "player", "music"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarMedia.qml").toString() }
+                SubPage { key: "barWeather"; label: qsTr("Weather"); keywords: ["weather", "temperature", "forecast"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarWeather.qml").toString() }
+                SubPage { key: "barPerformance"; label: qsTr("Performance"); keywords: ["cpu", "gpu", "ram", "memory"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarPerformance.qml").toString() }
+                SubPage { key: "barScreenCapture"; label: qsTr("Screen Capture"); keywords: ["screenshot", "recording"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarScreenCapture.qml").toString() }
+                SubPage { key: "barKeepAwake"; label: qsTr("Keep Awake"); keywords: ["idle", "sleep", "caffeine"]; component: Qt.resolvedUrl("pages/panels/taskbar/BarKeepAwake.qml").toString() }
             }
 
             Page {
@@ -259,7 +251,7 @@ QtObject {
                 status: Config.dockPanel.enabled ? (Config.dockPanel.persistent ? qsTr("Always visible") : qsTr("Auto-hide")) : qsTr("Disabled")
                 description: qsTr("Independent floating pill dock, magnification, intellihide, and pinned apps")
                 keywords: ["dock", "floating dock", "magnification", "intellihide", "pinned", "pill"]
-                component: Component { DockPanel {} }
+                component: Qt.resolvedUrl("pages/panels/DockPanel.qml").toString()
             }
 
             Page {
@@ -269,7 +261,7 @@ QtObject {
                 status: Config.launcher.enabled ? qsTr("Enabled") : qsTr("Disabled")
                 description: qsTr("Application search, fuzzy matching, clipboard history, and categories")
                 keywords: ["launcher", "search", "fuzzy", "clipboard", "layout"]
-                component: Component { LauncherPanel {} }
+                component: Qt.resolvedUrl("pages/panels/LauncherPanel.qml").toString()
             }
 
             Page {
@@ -279,7 +271,7 @@ QtObject {
                 status: Config.sidebar.enabled ? qsTr("Enabled") : qsTr("Disabled")
                 description: qsTr("Slide-out sidebar, notifications, and quick widgets")
                 keywords: ["sidebar", "dock_to_right", "drawer"]
-                component: Component { SidebarPanel {} }
+                component: Qt.resolvedUrl("pages/panels/SidebarPanel.qml").toString()
             }
 
             Page {
@@ -289,7 +281,7 @@ QtObject {
                 status: Config.utilities.enabled ? qsTr("Enabled") : qsTr("Disabled")
                 description: qsTr("Drawer trigger, the cards it shows, and the quick toggles inside it")
                 keywords: ["quick toggle", "utilities", "toggles", "cards", "timers", "screen capture"]
-                component: Component { UtilitiesPanel {} }
+                component: Qt.resolvedUrl("pages/panels/UtilitiesPanel.qml").toString()
             }
 
             Page {
@@ -299,7 +291,7 @@ QtObject {
                 status: Config.overview.enabled ? qsTr("Enabled") : qsTr("Disabled")
                 description: qsTr("Window overview, workspace thumbnails, and gesture hot corners")
                 keywords: ["overview", "gestures", "hot corner", "workspaces"]
-                component: Component { OverviewPanel {} }
+                component: Qt.resolvedUrl("pages/panels/OverviewPanel.qml").toString()
             }
 
             Page {
@@ -309,7 +301,7 @@ QtObject {
                 status: !Config.tabSwitch.enabled ? qsTr("Disabled") : (Config.tabSwitch.currentDesktopOnly ? qsTr("Current desktop only") : qsTr("All desktops"))
                 description: qsTr("Alt+Tab task switcher, window previews, and desktop filters")
                 keywords: ["tab switcher", "alt+tab", "task switcher", "windows"]
-                component: Component { TabSwitcherPanel {} }
+                component: Qt.resolvedUrl("pages/panels/TabSwitcherPanel.qml").toString()
             }
 
             Page {
@@ -329,7 +321,7 @@ QtObject {
                 }
                 description: qsTr("On-screen display styles, volume and brightness sliders, and positioning")
                 keywords: ["osd", "volume", "brightness", "pill", "radial", "card", "slider"]
-                component: Component { OsdPanel {} }
+                component: Qt.resolvedUrl("pages/panels/OsdPanel.qml").toString()
             }
         },
 
@@ -349,12 +341,12 @@ QtObject {
                 status: Nmcli.activeWifiSsid ? Nmcli.activeWifiSsid : (Nmcli.wifiEnabled ? qsTr("Disconnected") : qsTr("Disabled"))
                 description: qsTr("Wi-Fi, wired ethernet, IPv4 gateways, and VPN tunnel connections")
                 keywords: ["wireless", "internet", "connections", "network", "vpn", "ethernet"]
-                component: Component { NetworkPage {} }
+                component: Qt.resolvedUrl("pages/NetworkPage.qml").toString()
 
-                SubPage { key: "ethernetDetail"; label: qsTr("Ethernet"); keywords: ["ethernet", "lan"]; Component { EthernetDetailPage {} } }
-                SubPage { key: "addNetwork"; label: qsTr("Add Network"); keywords: ["wifi", "manual", "ssid"]; Component { AddNetworkPage {} } }
-                SubPage { key: "networkDetail"; label: qsTr("Network Detail"); keywords: ["signal", "ip", "dns"]; Component { NetworkDetailPage {} } }
-                SubPage { key: "addVpn"; label: qsTr("Add VPN"); keywords: ["vpn", "tunnel", "wireguard", "openvpn"]; Component { AddVpnPage {} } }
+                SubPage { key: "ethernetDetail"; label: qsTr("Ethernet"); keywords: ["ethernet", "lan"]; component: Qt.resolvedUrl("pages/network/EthernetDetailPage.qml").toString() }
+                SubPage { key: "addNetwork"; label: qsTr("Add Network"); keywords: ["wifi", "manual", "ssid"]; component: Qt.resolvedUrl("pages/network/AddNetworkPage.qml").toString() }
+                SubPage { key: "networkDetail"; label: qsTr("Network Detail"); keywords: ["signal", "ip", "dns"]; component: Qt.resolvedUrl("pages/network/NetworkDetailPage.qml").toString() }
+                SubPage { key: "addVpn"; label: qsTr("Add VPN"); keywords: ["vpn", "tunnel", "wireguard", "openvpn"]; component: Qt.resolvedUrl("pages/network/AddVpnPage.qml").toString() }
             }
 
             Page {
@@ -365,7 +357,7 @@ QtObject {
                 status: qsTr("%1 available").arg(Nmcli.networks.length)
                 description: qsTr("Scan and connect to available Wi-Fi access points")
                 keywords: ["list", "available", "scan", "wifi"]
-                component: Component { AllNetworksPage {} }
+                component: Qt.resolvedUrl("pages/network/AllNetworksPage.qml").toString()
             }
 
             Page {
@@ -376,7 +368,7 @@ QtObject {
                 status: qsTr("Manage known connections")
                 description: qsTr("Manage remembered Wi-Fi profiles and stored credentials")
                 keywords: ["remembered", "forget", "profiles"]
-                component: Component { SavedNetworksPage {} }
+                component: Qt.resolvedUrl("pages/network/SavedNetworksPage.qml").toString()
             }
 
             Page {
@@ -387,7 +379,7 @@ QtObject {
                 status: Nmcli.hotspot.active ? qsTr("Active") : qsTr("Inactive")
                 description: qsTr("Share network connection with other devices via Wi-Fi hotspot")
                 keywords: ["hotspot", "tethering", "access point", "share connection"]
-                component: Component { HotspotPage {} }
+                component: Qt.resolvedUrl("pages/network/HotspotPage.qml").toString()
             }
 
             Page {
@@ -398,7 +390,7 @@ QtObject {
                 status: qsTr("Network proxy settings")
                 description: qsTr("HTTP, HTTPS, SOCKS, and automatic PAC proxy configurations")
                 keywords: ["proxy", "http", "socks", "pac", "kioslaverc"]
-                component: Component { ProxyPage {} }
+                component: Qt.resolvedUrl("pages/network/ProxyPage.qml").toString()
             }
 
             Page {
@@ -409,10 +401,10 @@ QtObject {
                 status: (Bluetooth.defaultAdapter?.enabled ?? false) ? qsTr("Enabled") : qsTr("Disabled")
                 description: qsTr("Manage paired Bluetooth accessories, discoverable visibility, and audio sinks")
                 keywords: ["wireless", "devices", "accessories", "bluetooth", "discoverable", "pairable"]
-                component: Component { BluetoothPage {} }
+                component: Qt.resolvedUrl("pages/BluetoothPage.qml").toString()
 
-                SubPage { key: "btDeviceInfo"; label: qsTr("Device Info"); keywords: ["battery", "device"]; Component { BtDeviceInfo {} } }
-                SubPage { key: "bluetoothPairing"; label: qsTr("Pair New Device"); keywords: ["pairing", "pair", "search", "bluetooth"]; Component { BluetoothPairing {} } }
+                SubPage { key: "btDeviceInfo"; label: qsTr("Device Info"); keywords: ["battery", "device"]; component: Qt.resolvedUrl("pages/bluetooth/BtDeviceInfo.qml").toString() }
+                SubPage { key: "bluetoothPairing"; label: qsTr("Pair New Device"); keywords: ["pairing", "pair", "search", "bluetooth"]; component: Qt.resolvedUrl("pages/bluetooth/BluetoothPairing.qml").toString() }
             }
         },
 
@@ -432,9 +424,9 @@ QtObject {
                 status: qsTr("%1 display(s) connected").arg(Displays.outputs.length)
                 description: qsTr("Resolution, refresh rate, orientation, fractional scaling, and HDR")
                 keywords: ["displays", "scale", "fractional", "zoom", "hidpi", "screen", "rotation", "hdr"]
-                component: Component { DisplayPage {} }
+                component: Qt.resolvedUrl("pages/DisplayPage.qml").toString()
 
-                SubPage { key: "displayModes"; label: qsTr("Display Modes"); keywords: ["resolution", "mode", "refresh rate", "hz"]; Component { DisplayModesPage {} } }
+                SubPage { key: "displayModes"; label: qsTr("Display Modes"); keywords: ["resolution", "mode", "refresh rate", "hz"]; component: Qt.resolvedUrl("pages/display/DisplayModesPage.qml").toString() }
             }
 
             Page {
@@ -445,11 +437,11 @@ QtObject {
                 status: Audio.muted ? qsTr("Muted") : qsTr("%1%").arg(Math.round(Audio.volume * 100))
                 description: qsTr("Output speakers, input microphones, master volume, and balances")
                 keywords: ["speakers", "output", "volume", "playback", "sink", "microphone", "recording"]
-                component: Component { AudioPage {} }
+                component: Qt.resolvedUrl("pages/AudioPage.qml").toString()
 
-                SubPage { key: "appVolumes"; label: qsTr("App Volumes"); keywords: ["app", "volume", "stream", "per-app"]; Component { AppVolumes {} } }
-                SubPage { key: "soundEffects"; label: qsTr("Sounds"); keywords: ["sfx", "feedback", "camera", "screen lock", "sounds"]; Component { SoundEffectsPage {} } }
-                SubPage { key: "notificationSilencing"; label: qsTr("Muted Apps"); keywords: ["silence", "mute", "muted", "turn off notifications", "hide notifications"]; Component { NotificationSilencingPage {} } }
+                SubPage { key: "appVolumes"; label: qsTr("App Volumes"); keywords: ["app", "volume", "stream", "per-app"]; component: Qt.resolvedUrl("pages/audio/AppVolumes.qml").toString() }
+                SubPage { key: "soundEffects"; label: qsTr("Sounds"); keywords: ["sfx", "feedback", "camera", "screen lock", "sounds"]; component: Qt.resolvedUrl("pages/audio/SoundEffectsPage.qml").toString() }
+                SubPage { key: "notificationSilencing"; label: qsTr("Muted Apps"); keywords: ["silence", "mute", "muted", "turn off notifications", "hide notifications"]; component: Qt.resolvedUrl("pages/audio/NotificationSilencingPage.qml").toString() }
             }
 
             Page {
@@ -460,12 +452,12 @@ QtObject {
                 status: qsTr("Popup corner, timeout, and display behavior")
                 description: qsTr("Notification banners, positions, timeouts, toasts, and focus sessions")
                 keywords: ["notifications", "fullscreen", "position", "timeout", "taskbar"]
-                component: Component { NotificationPreferencesPage {} }
+                component: Qt.resolvedUrl("pages/services/NotificationPreferencesPage.qml").toString()
 
-                SubPage { key: "toastPreferences"; label: qsTr("System toasts"); keywords: ["popup", "banner", "sound", "volume"]; Component { ToastPreferencesPage {} } }
-                SubPage { key: "toastEvents"; label: qsTr("System toast events"); keywords: ["charging", "clipboard", "vpn", "keyboard", "audio"]; Component { ToastEventsPage {} } }
-                SubPage { key: "focus"; label: qsTr("Focus Sessions"); keywords: ["do not disturb", "dnd", "schedule", "focus", "quiet"]; Component { FocusPage {} } }
-                SubPage { key: "notifications"; label: qsTr("Notifications"); keywords: ["history", "alerts"]; Component { NotificationsPage {} } }
+                SubPage { key: "toastPreferences"; label: qsTr("System toasts"); keywords: ["popup", "banner", "sound", "volume"]; component: Qt.resolvedUrl("pages/services/ToastPreferencesPage.qml").toString() }
+                SubPage { key: "toastEvents"; label: qsTr("System toast events"); keywords: ["charging", "clipboard", "vpn", "keyboard", "audio"]; component: Qt.resolvedUrl("pages/services/ToastEventsPage.qml").toString() }
+                SubPage { key: "focus"; label: qsTr("Focus Sessions"); keywords: ["do not disturb", "dnd", "schedule", "focus", "quiet"]; component: Qt.resolvedUrl("pages/services/FocusPage.qml").toString() }
+                SubPage { key: "notifications"; label: qsTr("Notifications"); keywords: ["history", "alerts"]; component: Qt.resolvedUrl("pages/services/NotificationsPage.qml").toString() }
             }
         },
 
@@ -485,9 +477,9 @@ QtObject {
                 status: qsTr("Auto-enable rules and performance overrides")
                 description: qsTr("Performance mode, window rule targets, and GPU profile boosts")
                 keywords: ["hyprland overrides", "performance", "games", "game mode"]
-                component: Component { GameModePage {} }
+                component: Qt.resolvedUrl("pages/services/GameModePage.qml").toString()
 
-                SubPage { key: "gameModeTargets"; label: qsTr("Auto-enable rules"); keywords: ["game mode", "rules", "target windows"]; Component { GameModeTargetsPage {} } }
+                SubPage { key: "gameModeTargets"; label: qsTr("Auto-enable rules"); keywords: ["game mode", "rules", "target windows"]; component: Qt.resolvedUrl("pages/services/GameModeTargetsPage.qml").toString() }
             }
 
             Page {
@@ -498,7 +490,7 @@ QtObject {
                 status: qsTr("Send files to nearby devices")
                 description: qsTr("Nearby file sharing over Wi-Fi and Bluetooth to Android and Linux devices")
                 keywords: ["bluetooth", "nearby", "file sharing", "send file", "receive file", "android"]
-                component: Component { QuickSharePage {} }
+                component: Qt.resolvedUrl("pages/services/QuickSharePage.qml").toString()
             }
 
             Page {
@@ -509,7 +501,7 @@ QtObject {
                 status: qsTr("History limit, clear confirmation, and default panel")
                 description: qsTr("Clipboard history panel, bar icon, and Meta+V target")
                 keywords: ["clipboard", "history", "paste", "cliphist", "bar", "launcher"]
-                component: Component { ClipboardPage {} }
+                component: Qt.resolvedUrl("pages/services/ClipboardPage.qml").toString()
             }
 
             Page {
@@ -520,7 +512,7 @@ QtObject {
                 status: qsTr("Models, providers, and parameters")
                 description: qsTr("Ollama local models, Claude accounts, and API provider configurations")
                 keywords: ["claude", "ai", "llm", "cli", "assistant", "accounts", "providers", "ollama", "openai"]
-                component: Component { AiSettingsPage {} }
+                component: Qt.resolvedUrl("pages/AiSettingsPage.qml").toString()
             }
         },
 
@@ -539,7 +531,7 @@ QtObject {
                 status: qsTr("Default openers, installed apps, and search")
                 description: qsTr("Default web browser, email client, file manager, and MIME file associations")
                 keywords: ["browser", "email", "default", "open with", "associations"]
-                component: Component { AppsPage {} }
+                component: Qt.resolvedUrl("pages/AppsPage.qml").toString()
             }
 
             Page {
@@ -549,9 +541,9 @@ QtObject {
                 status: qsTr("Browse and manage desktop apps")
                 description: qsTr("Inspect installed applications, launcher favorites, and uninstalled items")
                 keywords: ["installed", "list", "all apps", "uninstall", "favorites", "hidden"]
-                component: Component { AllApps {} }
+                component: Qt.resolvedUrl("pages/apps/AllApps.qml").toString()
 
-                SubPage { key: "appInfo"; label: qsTr("App Info"); keywords: ["app", "package", "version"]; Component { AppInfo {} } }
+                SubPage { key: "appInfo"; label: qsTr("App Info"); keywords: ["app", "package", "version"]; component: Qt.resolvedUrl("pages/apps/AppInfo.qml").toString() }
             }
 
             Page {
@@ -561,7 +553,7 @@ QtObject {
                 status: qsTr("View and configure shell keybindings")
                 description: qsTr("Configure system hotkeys, window management keys, and custom scripts")
                 keywords: ["global", "keys", "hotkeys", "keybinds", "shortcuts", "custom keybinds"]
-                component: Component { ShortcutManagerPage {} }
+                component: Qt.resolvedUrl("pages/ShortcutManagerPage.qml").toString()
             }
         },
 
@@ -581,7 +573,7 @@ QtObject {
                 status: qsTr("Power, lock, and logout options")
                 description: qsTr("Shutdown, restart, sleep, hibernate, lock screen, and logout controls")
                 keywords: ["power", "shutdown", "logout", "reboot", "hibernate"]
-                component: Component { SessionPage {} }
+                component: Qt.resolvedUrl("pages/SessionPage.qml").toString()
             }
 
             Page {
@@ -592,7 +584,7 @@ QtObject {
                 status: qsTr("Lyrics, GPU, and system integration")
                 description: qsTr("Background services, cava audio visualizer, GPU monitors, and systemd daemons")
                 keywords: ["daemons", "systemd", "tuning", "visualiser", "microphone", "cava"]
-                component: Component { ServicesPage {} }
+                component: Qt.resolvedUrl("pages/ServicesPage.qml").toString()
             }
 
             Page {
@@ -603,7 +595,7 @@ QtObject {
                 status: qsTr("System locale, spellcheck, and formats")
                 description: qsTr("Display language, regional formats, timezones, and spellcheck options")
                 keywords: ["locale", "translation", "ui", "clock", "timezone", "format"]
-                component: Component { LanguageAndRegion {} }
+                component: Qt.resolvedUrl("pages/LanguageAndRegion.qml").toString()
             }
 
             Page {
@@ -614,7 +606,7 @@ QtObject {
                 status: qsTr("Vision, hearing, and interaction aids")
                 description: qsTr("Font scale, motion reduction, color filters, and screen reader assistance")
                 keywords: ["font scale", "reduce motion", "magnifier", "invert colours", "colour filters", "screen reader", "a11y"]
-                component: Component { AccessibilityPage {} }
+                component: Qt.resolvedUrl("pages/services/AccessibilityPage.qml").toString()
             }
 
             Page {
@@ -625,7 +617,7 @@ QtObject {
                 status: qsTr("Mount points, free space, and drives")
                 description: qsTr("Inspect disks, partition free space, mount points, and eject removable drives")
                 keywords: ["mount", "usb", "disk", "partition", "filesystem", "drive", "unmount", "eject"]
-                component: Component { StoragePage {} }
+                component: Qt.resolvedUrl("pages/StoragePage.qml").toString()
             }
 
             Page {
@@ -636,7 +628,7 @@ QtObject {
                 status: qsTr("System specifications and versions")
                 description: qsTr("Hardware specs, kernel release, Quickshell shell version, and license details")
                 keywords: ["hardware", "specs", "cpu", "ram", "caelestia", "quickshell", "release", "uninstall"]
-                component: Component { AboutPage {} }
+                component: Qt.resolvedUrl("pages/AboutPage.qml").toString()
             }
 
             Page {
@@ -647,7 +639,7 @@ QtObject {
                 status: qsTr("Broadcast your activity to Discord")
                 description: qsTr("Connect system media playback and active games to Discord rich presence")
                 keywords: ["discord", "steamgriddb", "activity", "arpc", "rpc"]
-                component: Component { ArpcPage {} }
+                component: Qt.resolvedUrl("pages/services/ArpcPage.qml").toString()
             }
 
             Page {
@@ -658,7 +650,7 @@ QtObject {
                 status: qsTr("Sync calendar events and accounts")
                 description: qsTr("Google, Nextcloud, and local ICS calendar sync with taskbar popout")
                 keywords: ["agenda", "events", "ics", "ical", "google", "nextcloud", "reminder"]
-                component: Component { CalendarPage {} }
+                component: Qt.resolvedUrl("pages/services/CalendarPage.qml").toString()
             }
 
             Page {
@@ -669,9 +661,9 @@ QtObject {
                 status: qsTr("Manage apps launched upon login")
                 description: qsTr("Configure autostart programs, services, and background scripts on login")
                 keywords: ["login", "startup", "autostart", "boot", "session"]
-                component: Component { AutostartPage {} }
+                component: Qt.resolvedUrl("pages/startup/AutostartPage.qml").toString()
 
-                SubPage { key: "startupAppPicker"; label: qsTr("Add to startup"); keywords: ["add", "application", "login"]; Component { AutostartAppPicker {} } }
+                SubPage { key: "startupAppPicker"; label: qsTr("Add to startup"); keywords: ["add", "application", "login"]; component: Qt.resolvedUrl("pages/startup/AutostartAppPicker.qml").toString() }
             }
 
             Page {
@@ -682,7 +674,7 @@ QtObject {
                 status: qsTr("Manage installed extensions and add-ons")
                 description: qsTr("Configure, enable, or disable Caelestia shell plugins and extensions")
                 keywords: ["extensions", "addons", "plugins"]
-                component: Component { PluginsPage {} }
+                component: Qt.resolvedUrl("pages/PluginsPage.qml").toString()
             }
         },
 
@@ -705,7 +697,7 @@ QtObject {
                 status: qsTr("Check for package and system updates")
                 description: qsTr("Pacman, flatpak, firmware updates, and Caelestia shell version upgrades")
                 keywords: ["upgrade", "packages", "pacman", "dnf", "apt", "firmware"]
-                component: Component { UpdatesPage {} }
+                component: Qt.resolvedUrl("pages/UpdatesPage.qml").toString()
             }
         }
     ]

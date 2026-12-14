@@ -8,5 +8,5 @@ QtObject {
     property string key: ""
     property string label: ""
     property var keywords: []
-    default property Component component
+    property var component
 }

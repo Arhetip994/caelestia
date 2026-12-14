@@ -13,6 +13,6 @@ QtObject {
     property string section: ""
     property bool enabled: true
     property var keywords: []
-    property Component component
+    property var component
     default property list<SubPage> subPages
 }
