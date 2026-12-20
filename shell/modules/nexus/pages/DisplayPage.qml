@@ -6,6 +6,7 @@ import Quickshell
 import Caelestia.Config
 import qs.components
 import qs.components.controls
+import qs.components.filedialog
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -13,74 +14,88 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
+    readonly property bool isSkwd: Wallpapers.hasSkwd && Config.background.wallpaperEngine !== "quickshell"
+    property string pendingWallpaperScreen: ""
+
+    property FileDialog screenWallpaperDialog: FileDialog {
+        title: qsTr("Wallpaper for %1").arg(root.pendingWallpaperScreen)
+        filterLabel: qsTr("Media files")
+        filters: Images.validImageExtensions.concat(Images.validVideoExtensions)
+        onAccepted: path => root.applyScreenWallpaper(root.pendingWallpaperScreen, path)
+    }
+
     readonly property list<MenuItem> scaleItems: [
-        MenuItem {
-            text: "100%"
-            value: "1"
-        },
-        MenuItem {
-            text: "125%"
-            value: "1.25"
-        },
-        MenuItem {
-            text: "150%"
-            value: "1.5"
-        },
-        MenuItem {
-            text: "160%"
-            value: "1.6"
-        },
-        MenuItem {
-            text: "170%"
-            value: "1.7"
-        },
-        MenuItem {
-            text: "175%"
-            value: "1.75"
-        },
-        MenuItem {
-            text: "200%"
-            value: "2"
-        },
-        MenuItem {
-            text: "250%"
-            value: "2.5"
-        },
-        MenuItem {
-            text: "300%"
-            value: "3"
-        }
+        MenuItem { text: "100%"; value: "1" },
+        MenuItem { text: "125%"; value: "1.25" },
+        MenuItem { text: "150%"; value: "1.5" },
+        MenuItem { text: "160%"; value: "1.6" },
+        MenuItem { text: "170%"; value: "1.7" },
+        MenuItem { text: "175%"; value: "1.75" },
+        MenuItem { text: "200%"; value: "2" },
+        MenuItem { text: "250%"; value: "2.5" },
+        MenuItem { text: "300%"; value: "3" }
     ]
 
     readonly property list<MenuItem> rotationItems: [
+        MenuItem { text: qsTr("Normal"); value: 1 },
+        MenuItem { text: qsTr("Left"); value: 2 },
+        MenuItem { text: qsTr("Upside down"); value: 4 },
+        MenuItem { text: qsTr("Right"); value: 8 }
+    ]
+
+    readonly property list<MenuItem> desktopIconItems: [
+        MenuItem { text: qsTr("Hidden"); value: false },
+        MenuItem { text: qsTr("Shown"); value: true }
+    ]
+
+    readonly property list<MenuItem> useGlobalDesktopIconItems: [
         MenuItem {
-            text: qsTr("Normal")
-            value: 1
-        },
-        MenuItem {
-            text: qsTr("Left")
-            value: 2
-        },
-        MenuItem {
-            text: qsTr("Upside down")
-            value: 4
-        },
-        MenuItem {
-            text: qsTr("Right")
-            value: 8
+            text: qsTr("Use global setting")
+            activeText: GlobalConfig.background.desktopIconsEnabled ? qsTr("Shown") : qsTr("Hidden")
         }
     ]
 
-    /// The density worth scaling to, which depends on how far the screen sits: a 13.5" laptop
-    /// is read from about 40 cm, a 27" monitor from about 70 cm, and a desktop is drawn for
-    /// 96 dpi at 63 cm, so the same pixels-per-inch wants a different scale on each.
+    readonly property list<MenuItem> barPositionItems: [
+        MenuItem { text: qsTr("Top"); value: "top" },
+        MenuItem { text: qsTr("Bottom"); value: "bottom" },
+        MenuItem { text: qsTr("Left"); value: "left" },
+        MenuItem { text: qsTr("Right"); value: "right" }
+    ]
+
+    readonly property list<MenuItem> useGlobalBarPositionItems: [
+        MenuItem {
+            text: qsTr("Use global setting")
+            activeText: {
+                const pos = GlobalConfig.bar.position;
+                const found = root.barPositionItems.find(i => i.value === pos);
+                return found ? found.text : pos;
+            }
+        }
+    ]
+
+    readonly property list<MenuItem> dockEnabledItems: [
+        MenuItem { text: qsTr("Disabled"); value: false },
+        MenuItem { text: qsTr("Enabled"); value: true }
+    ]
+
+    readonly property list<MenuItem> useGlobalDockItems: [
+        MenuItem {
+            text: qsTr("Use global setting")
+            activeText: GlobalConfig.dockPanel.enabled ? qsTr("Enabled") : qsTr("Disabled")
+        }
+    ]
+
+    readonly property list<MenuItem> scalingItems: [
+        MenuItem { text: qsTr("Crop"); value: Image.PreserveAspectCrop },
+        MenuItem { text: qsTr("Fit"); value: Image.PreserveAspectFit },
+        MenuItem { text: qsTr("Stretch"); value: Image.Stretch }
+    ]
+
     function targetDpi(diagonalInches: real): real {
         const distance = Math.max(30, 40 + 2.2 * (diagonalInches - 13.5));
         return 96 * 63 / distance;
     }
 
-    /// A scale or rotation the menu does not list leaves `active` empty on purpose: the
-    /// button then shows what the screen really is instead of the nearest preset.
     function scaleItem(output: var): MenuItem {
         const value = String(output.scale);
         return root.scaleItems.find(item => item.value === value) ?? null;
@@ -99,9 +114,6 @@ PageBase {
         return mode ? Displays.modeLabel(mode) : qsTr("Unknown mode");
     }
 
-    /// The preset the panel's own density asks for, so the interface keeps the size it has on
-    /// a screen that dense instead of shrinking on a finer one. A panel that does not report
-    /// its size has no recommendation to offer.
     function recommendedScaleItem(output: var): MenuItem {
         const mode = root.currentMode(output);
         const sizeMm = output?.sizeMM;
@@ -121,10 +133,101 @@ PageBase {
         return best;
     }
 
+    function isBarHiddenOn(screenName: string): bool {
+        const list = GlobalConfig.bar.excludedScreens || [];
+        return list.indexOf(screenName) !== -1;
+    }
+
+    function setBarVisibleOn(screenName: string, visible: bool): void {
+        const list = (GlobalConfig.bar.excludedScreens || []).slice();
+        const idx = list.indexOf(screenName);
+        if (visible && idx !== -1)
+            list.splice(idx, 1);
+        else if (!visible && idx === -1)
+            list.push(screenName);
+        GlobalConfig.bar.excludedScreens = list;
+        GlobalConfig.save();
+    }
+
+    function chooseScreenWallpaper(screenName: string): void {
+        root.pendingWallpaperScreen = screenName;
+        screenWallpaperDialog.open();
+    }
+
+    function applyScreenWallpaper(screenName: string, path: string): void {
+        if (!screenName || !path)
+            return;
+        if (root.isSkwd) {
+            Quickshell.execDetached(["skwd-helm", "apply", path, "-o", screenName]);
+        } else {
+            if (!GlobalConfig.background.perScreenWallpapers) {
+                GlobalConfig.background.perScreenWallpapers = true;
+                GlobalConfig.save();
+            }
+            Wallpapers.setScreenWallpaper(screenName, path);
+        }
+    }
+
+    function screenWallpaperLabel(screenName: string): string {
+        if (root.isSkwd)
+            return qsTr("Apply image or video via skwd-helm (-o %1)").arg(screenName);
+        const p = Wallpapers.screenPaths[screenName] || "";
+        if (!p)
+            return qsTr("Using shared wallpaper");
+        const parts = p.split("/");
+        return parts[parts.length - 1] || p;
+    }
+
+    function openSkwdPicker(screenName: string): void {
+        if (screenName) {
+            Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/skwd_pick_for_monitor.py"), screenName]);
+            return;
+        }
+        const script =
+            'if ! command -v skwd-helm >/dev/null 2>&1; then ' +
+            '    command -v skwd-wall-v2 >/dev/null 2>&1 && exec skwd-wall-v2 || exec skwd-wall; ' +
+            '    exit 0; ' +
+            'fi; ' +
+            'if ! skwd-helm ui state >/dev/null 2>&1; then ' +
+            '    (command -v skwd-wall-v2 >/dev/null 2>&1 && setsid skwd-wall-v2 </dev/null >/dev/null 2>&1 || setsid skwd-wall </dev/null >/dev/null 2>&1) & ' +
+            '    for i in $(seq 1 30); do ' +
+            '        sleep 0.1; ' +
+            '        if skwd-helm ui state >/dev/null 2>&1; then break; fi; ' +
+            '    done; ' +
+            'fi; ' +
+            'skwd-helm ui show >/dev/null 2>&1 || true;';
+        Launch.exec(["sh", "-c", script]);
+    }
+
+    function applySkwdRandom(screenName: string): void {
+        if (screenName)
+            Quickshell.execDetached(["skwd-helm", "random", "-o", screenName]);
+    }
+
+    function applySkwdNext(screenName: string): void {
+        if (screenName)
+            Quickshell.execDetached(["skwd-helm", "next", "-o", screenName]);
+    }
+
+    function resetMonitorOverrides(screenName: string): void {
+        const sc = GlobalConfig.forScreen(screenName);
+        if (sc) {
+            sc.background.resetOption("desktopIconsEnabled");
+            sc.bar.resetOption("position");
+            sc.bar.resetOption("scale");
+            sc.dockPanel.resetOption("enabled");
+            sc.border.resetOption("thickness");
+        }
+        setBarVisibleOn(screenName, true);
+        if (!root.isSkwd) {
+            Wallpapers.setScreenWallpaper(screenName, "");
+            Wallpapers.setScreenFillMode(screenName, -1);
+        }
+        GlobalConfig.save();
+    }
+
     title: qsTr("Displays")
 
-    // The layout can be changed from System Settings while Nexus is closed, so the page
-    // asks KScreen again when it is shown instead of trusting what it read last time.
     Component.onCompleted: Displays.refresh()
 
     ColumnLayout {
@@ -152,6 +255,7 @@ PageBase {
                 required property int index
 
                 readonly property var output: outputSection.modelData
+                readonly property var screenConfig: GlobalConfig.forScreen(outputSection.output.name)
 
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.extraSmall / 2
@@ -208,7 +312,175 @@ PageBase {
                     checked: outputSection.output.hdr
                     onToggled: Displays.setHdr(outputSection.output.name, checked)
                 }
+
+                SectionHeader {
+                    text: qsTr("Shell & wallpaper on %1").arg(outputSection.output.name)
+                }
+
+                RowButton {
+                    first: true
+                    icon: "wallpaper"
+                    text: qsTr("Wallpaper for %1").arg(outputSection.output.name)
+                    subtext: root.screenWallpaperLabel(outputSection.output.name)
+                    trailingIcon: "folder_open"
+                    onClicked: root.chooseScreenWallpaper(outputSection.output.name)
+                }
+
+                RowButton {
+                    visible: root.isSkwd
+                    icon: "shuffle"
+                    text: qsTr("Random skwd wallpaper on %1").arg(outputSection.output.name)
+                    subtext: qsTr("Pick a random wallpaper from skwd-wall library for this monitor")
+                    trailingIcon: "casino"
+                    onClicked: root.applySkwdRandom(outputSection.output.name)
+                }
+
+                RowButton {
+                    visible: root.isSkwd
+                    icon: "skip_next"
+                    text: qsTr("Next skwd wallpaper on %1").arg(outputSection.output.name)
+                    subtext: qsTr("Switch to the next wallpaper in skwd-wall on this monitor")
+                    trailingIcon: "arrow_forward"
+                    onClicked: root.applySkwdNext(outputSection.output.name)
+                }
+
+                RowButton {
+                    visible: root.isSkwd
+                    icon: "photo_library"
+                    text: qsTr("Open skwd-wall picker for %1").arg(outputSection.output.name)
+                    subtext: qsTr("Pick from skwd-wall gallery without changing other monitors")
+                    trailingIcon: "open_in_new"
+                    onClicked: root.openSkwdPicker(outputSection.output.name)
+                }
+
+                SelectRow {
+                    visible: !root.isSkwd && Boolean(Wallpapers.screenPaths[outputSection.output.name])
+                    label: qsTr("Wallpaper scaling")
+                    subtext: qsTr("Fit mode for this monitor's wallpaper")
+                    menuItems: root.scalingItems
+                    active: {
+                        const m = Wallpapers.fillModeFor(outputSection.output.name);
+                        const eff = m >= 0 ? m : Config.background.wallpaperFillMode;
+                        return root.scalingItems.find(i => i.value === eff) ?? root.scalingItems[0];
+                    }
+                    onSelected: item => Wallpapers.setScreenFillMode(outputSection.output.name, item.value)
+                }
+
+                ToggleRow {
+                    text: qsTr("Show taskbar")
+                    subtext: qsTr("Display the Caelestia bar on this monitor")
+                    checked: !root.isBarHiddenOn(outputSection.output.name)
+                    onToggled: root.setBarVisibleOn(outputSection.output.name, checked)
+                }
+
+                SelectRow {
+                    readonly property bool hasOverride: outputSection.screenConfig.bar.overrides.includes("position")
+
+                    label: qsTr("Taskbar position")
+                    subtext: qsTr("Override bar edge for this monitor")
+                    enabled: !root.isBarHiddenOn(outputSection.output.name)
+                    menuItems: hasOverride ? root.barPositionItems.concat(root.useGlobalBarPositionItems) : root.barPositionItems
+                    active: hasOverride
+                        ? root.barPositionItems.find(i => i.value === outputSection.screenConfig.bar.position)
+                        : root.barPositionItems.find(i => i.value === GlobalConfig.bar.position)
+                    onSelected: item => {
+                        if (item === root.useGlobalBarPositionItems[0])
+                            outputSection.screenConfig.bar.resetOption("position");
+                        else
+                            outputSection.screenConfig.bar.position = item.value;
+                        GlobalConfig.save();
+                    }
+                }
+
+                StepperRow {
+                    label: qsTr("Taskbar scale")
+                    subtext: qsTr("Independent bar scale multiplier for this monitor")
+                    enabled: !root.isBarHiddenOn(outputSection.output.name)
+                    reset: ({ node: outputSection.screenConfig.bar, setting: "scale" })
+                    value: outputSection.screenConfig.bar.scale
+                    from: 0.7
+                    to: 1.5
+                    stepSize: 0.05
+                    onMoved: v => {
+                        outputSection.screenConfig.bar.scale = Math.round(v * 100) / 100;
+                        GlobalConfig.save();
+                    }
+                }
+
+                SelectRow {
+                    readonly property bool hasOverride: outputSection.screenConfig.background.overrides.includes("desktopIconsEnabled")
+
+                    label: qsTr("Desktop icons")
+                    subtext: qsTr("Choose whether desktop icons appear on this monitor")
+                    menuItems: hasOverride ? root.desktopIconItems.concat(root.useGlobalDesktopIconItems) : root.desktopIconItems
+                    active: hasOverride
+                        ? root.desktopIconItems.find(item => item.value === outputSection.screenConfig.background.desktopIconsEnabled)
+                        : root.desktopIconItems.find(item => item.value === GlobalConfig.background.desktopIconsEnabled)
+                    onSelected: item => {
+                        if (item === root.useGlobalDesktopIconItems[0])
+                            outputSection.screenConfig.background.resetOption("desktopIconsEnabled");
+                        else
+                            outputSection.screenConfig.background.desktopIconsEnabled = item.value;
+                        GlobalConfig.save();
+                    }
+                }
+
+                SelectRow {
+                    readonly property bool hasOverride: outputSection.screenConfig.dockPanel.overrides.includes("enabled")
+
+                    label: qsTr("Standalone dock")
+                    subtext: qsTr("Show or hide the standalone dock on this monitor")
+                    menuItems: hasOverride ? root.dockEnabledItems.concat(root.useGlobalDockItems) : root.dockEnabledItems
+                    active: hasOverride
+                        ? root.dockEnabledItems.find(item => item.value === outputSection.screenConfig.dockPanel.enabled)
+                        : root.dockEnabledItems.find(item => item.value === GlobalConfig.dockPanel.enabled)
+                    onSelected: item => {
+                        if (item === root.useGlobalDockItems[0])
+                            outputSection.screenConfig.dockPanel.resetOption("enabled");
+                        else
+                            outputSection.screenConfig.dockPanel.enabled = item.value;
+                        GlobalConfig.save();
+                    }
+                }
+
+                StepperRow {
+                    label: qsTr("Screen border thickness")
+                    subtext: qsTr("Frame thickness in pixels on this monitor (0 = borderless)")
+                    reset: ({ node: outputSection.screenConfig.border, setting: "thickness" })
+                    value: outputSection.screenConfig.border.thickness
+                    from: 0
+                    to: 30
+                    stepSize: 1
+                    onMoved: v => {
+                        outputSection.screenConfig.border.thickness = Math.round(v);
+                        GlobalConfig.save();
+                    }
+                }
+
+                RowButton {
+                    last: true
+                    icon: "restart_alt"
+                    text: qsTr("Reset %1 overrides").arg(outputSection.output.name)
+                    subtext: qsTr("Return all shell settings on this monitor to global defaults")
+                    trailingIcon: "refresh"
+                    onClicked: root.resetMonitorOverrides(outputSection.output.name)
+                }
             }
+        }
+
+        SectionHeader {
+            text: qsTr("Related settings")
+        }
+
+        RelatedRow {
+            first: true
+            last: true
+            nState: root.nState
+            pageKey: "appearance"
+            subPage: "wallpaperSettings"
+            icon: "wallpaper"
+            label: qsTr("Wallpaper settings")
+            status: qsTr("Set a different wallpaper and scaling for each monitor")
         }
 
         SectionHeader {
