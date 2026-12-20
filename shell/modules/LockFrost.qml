@@ -14,9 +14,12 @@ Scope {
     readonly property string wallpaper: Wallpapers.current || Wallpapers.fallback
 
     property bool frosted: false
+    property bool surfacesActive: false
     property var pending: null
 
     function frost(onFrosted: var): void {
+        releaseTimer.stop();
+        root.surfacesActive = true;
         root.pending = onFrosted;
         root.frosted = true;
         frostTimer.restart();
@@ -27,6 +30,26 @@ Scope {
         root.frosted = false;
         frostTimer.stop();
         clearTimer.stop();
+        releaseTimer.restart();
+    }
+
+    onFrostedChanged: {
+        if (root.frosted) {
+            releaseTimer.stop();
+            root.surfacesActive = true;
+        } else {
+            releaseTimer.restart();
+        }
+    }
+
+    Timer {
+        id: releaseTimer
+
+        interval: root.frostDuration + 150
+        onTriggered: {
+            if (!root.frosted)
+                root.surfacesActive = false;
+        }
     }
 
     Timer {
@@ -50,7 +73,7 @@ Scope {
     }
 
     Variants {
-        model: Screens.screens
+        model: root.surfacesActive ? Screens.screens : []
 
         StyledWindow {
             id: win

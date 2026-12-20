@@ -66,6 +66,9 @@ export QS_DROP_EXPENSIVE_FONTS=1
 export QS_DISABLE_CRASH_HANDLER=1
 export QSG_RENDER_LOOP=threaded
 export QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
+export MALLOC_ARENA_MAX=2
+export MALLOC_TRIM_THRESHOLD_=65536
+export MALLOC_MMAP_THRESHOLD_=131072
 # Quickshell imports its Hyprland IPC module even on KDE for API compatibility.
 # Its missing-socket warning is expected when this KDE port has no Hyprland instance.
 if [[ -z "\${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then

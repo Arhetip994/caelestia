@@ -206,26 +206,6 @@ FloatingWindow {
         }
     }
 
-    // qmllint disable unresolved-type
-    CustomShortcut {
-        // qmllint enable unresolved-type
-        name: "whatsnew"
-        description: qsTr("What's New")
-        onPressed: root.toggle()
-    }
-
-    IpcHandler {
-        function open(): void {
-            root.reveal(false);
-        }
-
-        function toggle(): void {
-            root.toggle();
-        }
-
-        target: "whatsnew"
-    }
-
     Item {
         id: container
 

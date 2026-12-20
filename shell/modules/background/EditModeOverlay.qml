@@ -14,8 +14,33 @@ import qs.services
 // The pill that says which edit mode the desktop is in and offers its way out.
 // The two modes exclude each other, so one surface carries both; a second overlay
 // would only repeat this window, its mask and its placement.
-Variants {
-    model: Screens.screens
+Scope {
+    id: scopeRoot
+
+    readonly property bool anyActive: ContextMenuStore.editMode || WidgetEditor.active
+    property bool surfacesActive: false
+
+    onAnyActiveChanged: {
+        if (anyActive) {
+            releaseTimer.stop();
+            surfacesActive = true;
+        } else {
+            releaseTimer.restart();
+        }
+    }
+
+    Timer {
+        id: releaseTimer
+
+        interval: 350
+        onTriggered: {
+            if (!scopeRoot.anyActive)
+                scopeRoot.surfacesActive = false;
+        }
+    }
+
+    Variants {
+        model: scopeRoot.surfacesActive ? Screens.screens : []
 
     StyledWindow {
         id: win
@@ -164,14 +189,6 @@ Variants {
                 }
             }
 
-            // The Plasma pill is its own button; the widget pill is a row of them,
-            // so only the Plasma mode takes a click on the pill's background.
-            StateLayer {
-                enabled: win.plasma
-                radius: parent.radius
-                onClicked: ContextMenuStore.editMode = false
-            }
-
             Behavior on opacity {
                 Anim {
                     type: Anim.DefaultEffects
@@ -190,5 +207,6 @@ Variants {
                 }
             }
         }
+    }
     }
 }

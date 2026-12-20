@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Caelestia
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -13,10 +14,37 @@ Singleton {
     id: root
 
     property var openWindow: null
+    property int lastPageIdx: 0
+    property string lastSubPage: ""
     readonly property bool openWindowActive: root.openWindow !== null && root.openWindow.nexus.windowActive
+
+    Timer {
+        id: idleDestroyTimer
+
+        interval: 60000
+        repeat: false
+        onTriggered: {
+            if (root.openWindow && !root.openWindow.visible) {
+                const win = root.openWindow;
+                const st = win.nexus?.nState;
+                if (st) {
+                    root.lastPageIdx = st.currentPageIdx;
+                    root.lastSubPage = st.subPageKeyStack.length > 0 ? st.subPageKeyStack[st.subPageKeyStack.length - 1] : "";
+                }
+                root.openWindow = null;
+                win.destroy();
+                Qt.callLater(() => {
+                    gc();
+                    CUtils.trimMemory();
+                });
+                Logger.mark("nexus=reclaimed");
+            }
+        }
+    }
 
     function create(parent: Item, props: var): var {
         props = props || {};
+        idleDestroyTimer.stop();
         if (root.openWindow) {
             const win = root.openWindow;
             if (props.initialPageIdx !== undefined) {
@@ -34,7 +62,11 @@ Singleton {
             return win;
         }
         const resolvedProps = Object.assign({}, props);
-        if (typeof resolvedProps.initialPageIdx === "string") {
+        if (resolvedProps.initialPageIdx === undefined) {
+            resolvedProps.initialPageIdx = root.lastPageIdx;
+            if (!resolvedProps.initialSubPage && root.lastSubPage)
+                resolvedProps.initialSubPage = root.lastSubPage;
+        } else if (typeof resolvedProps.initialPageIdx === "string") {
             const key = resolvedProps.initialPageIdx;
             resolvedProps.initialPageIdx = PageRegistry.indexForKey(key);
             if (!resolvedProps.initialSubPage)
@@ -87,6 +119,19 @@ Singleton {
             }
 
             visible: true
+
+            onVisibleChanged: {
+                if (visible) {
+                    idleDestroyTimer.stop();
+                } else if (root.openWindow === win) {
+                    const st = nexus?.nState;
+                    if (st) {
+                        root.lastPageIdx = st.currentPageIdx;
+                        root.lastSubPage = st.subPageKeyStack.length > 0 ? st.subPageKeyStack[st.subPageKeyStack.length - 1] : "";
+                    }
+                    idleDestroyTimer.restart();
+                }
+            }
 
             onClosed: {
                 if (root.openWindow === win)

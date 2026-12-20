@@ -17,7 +17,11 @@
 #include <KModifierKeyInfo>
 #include <KWindowEffects>
 #include <QCursor>
+#include <QPixmapCache>
 #include <QStandardPaths>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include "util/metaenum.hpp"
 
@@ -417,6 +421,13 @@ QList<QQuickItem*> CUtils::findChildrenMatching(QQuickItem* root, const QString&
             children);
     }
     return children;
+}
+
+void CUtils::trimMemory() {
+    QPixmapCache::clear();
+#ifdef __GLIBC__
+    malloc_trim(0);
+#endif
 }
 
 } // namespace caelestia

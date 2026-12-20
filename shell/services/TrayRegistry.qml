@@ -114,6 +114,8 @@ Singleton {
     }
 
     function keyOfItem(item: var): string {
+        if (!item)
+            return "";
         return TrayIcons.keyOf(item.id, item.icon, root.procNames[TrayIcons.pidOf(item.id)] ?? "");
     }
 
