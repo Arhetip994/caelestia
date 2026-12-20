@@ -422,6 +422,9 @@ Singleton {
             return JSON.stringify({
                 title: active?.trackTitle ?? "",
                 artist: active?.trackArtist ?? "",
+                album: active?.trackAlbum ?? "",
+                length: active?.length ?? 0,
+                position: active?.position ?? 0,
                 artUrl: root.ensureLocalArt(root.getArtUrl(active)),
                 status: MprisPlaybackState.toString(active?.playbackState ?? MprisPlaybackState.Stopped)
             });

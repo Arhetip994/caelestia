@@ -15,6 +15,9 @@ Rectangle {
     property real cardRadius: 26
 
     readonly property bool isHorizontalLayout: root.width >= 300 && root.height >= 80
+    // A wide-but-flat card in a portrait stack: show only the "temp icon" hero,
+    // otherwise the compact variant would run into the card edges.
+    readonly property bool isNarrowLayout: !isHorizontalLayout && root.width >= 160
 
     radius: cardRadius
     color: clSurfaceContainer
@@ -22,14 +25,17 @@ Rectangle {
 
     implicitHeight: isHorizontalLayout
                     ? (horizontalContent.implicitHeight + Math.max(16, 24 * centerScale))
-                    : (compactContent.implicitHeight + Math.max(12, 20 * centerScale))
+                    : (isNarrowLayout
+                        ? (heroSection.implicitHeight + Math.max(12, 20 * centerScale))
+                        : (compactContent.implicitHeight + Math.max(12, 20 * centerScale)))
 
     RowLayout {
         id: horizontalContent
 
         anchors.centerIn: parent
+        anchors.margins: root.isNarrowLayout ? Math.max(10, 14 * root.centerScale) : 0
         spacing: Math.max(12, Math.round(18 * root.centerScale))
-        visible: root.isHorizontalLayout
+        visible: root.isHorizontalLayout || root.isNarrowLayout
         opacity: Weather.hasWeather ? 1.0 : 0.5
 
         Behavior on opacity {
@@ -70,9 +76,15 @@ Rectangle {
             }
         }
 
+        // Narrow layout has no room for the description column, only the hero.
+        Item {
+            Layout.fillWidth: true
+            visible: !root.isNarrowLayout
+        }
+
         Rectangle {
             id: divider
-
+            visible: !root.isNarrowLayout
             Layout.preferredWidth: 1
             Layout.preferredHeight: Math.min(root.height - Math.round(16 * root.centerScale), Math.max(34, Math.round(46 * root.centerScale)))
             Layout.alignment: Qt.AlignVCenter
@@ -82,6 +94,7 @@ Rectangle {
         ColumnLayout {
             id: detailsSection
 
+            visible: !root.isNarrowLayout
             Layout.alignment: Qt.AlignVCenter
             Layout.maximumWidth: Math.max(80, root.width - heroSection.implicitWidth - divider.width - (horizontalContent.spacing * 2) - Math.round(32 * root.centerScale))
             spacing: Math.max(1, Math.round(2 * root.centerScale))
@@ -133,7 +146,7 @@ Rectangle {
 
         anchors.centerIn: parent
         spacing: Math.max(6, 10 * root.centerScale)
-        visible: !root.isHorizontalLayout
+        visible: !root.isHorizontalLayout && !root.isNarrowLayout
         opacity: Weather.hasWeather ? 1.0 : 0.5
 
         Behavior on opacity {

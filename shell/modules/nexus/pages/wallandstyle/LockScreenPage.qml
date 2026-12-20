@@ -18,6 +18,29 @@ PageBase {
 
     property string customWallpaperPath: ""
 
+    readonly property list<MenuItem> secondaryScreenModeItems: [
+        MenuItem {
+            text: qsTr("Wallpaper only")
+            value: "wallpaper"
+        },
+        MenuItem {
+            text: qsTr("Poster clock")
+            value: "posterClock"
+        },
+        MenuItem {
+            text: qsTr("Calendar")
+            value: "calendar"
+        },
+        MenuItem {
+            text: qsTr("Media & lyrics")
+            value: "mediaLyrics"
+        },
+        MenuItem {
+            text: qsTr("Same as primary")
+            value: "full"
+        }
+    ]
+
     readonly property list<MenuItem> fprintTriesItems: [
         MenuItem {
             property int value: 1
@@ -312,6 +335,122 @@ PageBase {
             checked: Config.lock.recolourLogo
             onToggled: {
                 GlobalConfig.lock.recolourLogo = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        SectionHeader {
+            text: qsTr("Secondary monitor")
+        }
+
+        SelectRow {
+            first: true
+            last: true
+            label: qsTr("Secondary monitor mode")
+            subtext: qsTr("Choose what is displayed on secondary or vertical monitors while locked")
+            menuItems: root.secondaryScreenModeItems
+            active: root.secondaryScreenModeItems.find(item => item.value === GlobalConfig.lock.secondaryScreenMode) ?? root.secondaryScreenModeItems[1]
+            reset: ({ node: GlobalConfig.lock, setting: "secondaryScreenMode" })
+            onSelected: item => {
+                GlobalConfig.lock.secondaryScreenMode = item.value;
+                GlobalConfig.save();
+            }
+        }
+
+        SectionHeader {
+            text: qsTr("Visible components")
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: qsTr("Weather, system information, media and resource cards are available in the landscape layout")
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+            wrapMode: Text.Wrap
+        }
+
+        ToggleRow {
+            first: true
+            Layout.fillWidth: true
+            text: qsTr("Clock")
+            subtext: qsTr("Show the clock on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showClock" })
+            checked: Config.lock.showClock
+            onToggled: {
+                GlobalConfig.lock.showClock = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: qsTr("Profile picture")
+            subtext: qsTr("Show your profile picture on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showProfile" })
+            checked: Config.lock.showProfile
+            onToggled: {
+                GlobalConfig.lock.showProfile = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: qsTr("Greeting")
+            subtext: qsTr("Show the greeting on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showGreeting" })
+            checked: Config.lock.showGreeting
+            onToggled: {
+                GlobalConfig.lock.showGreeting = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: qsTr("Weather")
+            subtext: qsTr("Show weather on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showWeather" })
+            checked: Config.lock.showWeather
+            onToggled: {
+                GlobalConfig.lock.showWeather = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: qsTr("System information")
+            subtext: qsTr("Show Caelestia system information on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showSystemInfo" })
+            checked: Config.lock.showSystemInfo
+            onToggled: {
+                GlobalConfig.lock.showSystemInfo = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: qsTr("Media player")
+            subtext: qsTr("Show media controls on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showMedia" })
+            checked: Config.lock.showMedia
+            onToggled: {
+                GlobalConfig.lock.showMedia = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            last: true
+            Layout.fillWidth: true
+            text: qsTr("Resource monitor")
+            subtext: qsTr("Show CPU, memory and storage usage on the lock screen")
+            reset: ({ node: GlobalConfig.lock, setting: "showResources" })
+            checked: Config.lock.showResources
+            onToggled: {
+                GlobalConfig.lock.showResources = checked;
                 GlobalConfig.save();
             }
         }

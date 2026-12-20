@@ -40,6 +40,10 @@ Rectangle {
     color: clSurfaceContainer
     clip: true
 
+    // Landscape keeps the three gauges side by side; a short card in a portrait
+    // stack ("wide and flat") has no room for the labels, so keep them compact.
+    readonly property bool isCompactLayout: root.height < 170 * root.centerScale
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: Math.max(8, 12 * root.centerScale)
@@ -49,6 +53,7 @@ Rectangle {
             id: cpu
             Layout.fillWidth: true
             Layout.fillHeight: true
+            compact: root.isCompactLayout
             centerScale: root.centerScale
             icon: "memory"
             value: root.liveCpu + "%"
@@ -85,6 +90,7 @@ Rectangle {
             id: ram
             Layout.fillWidth: true
             Layout.fillHeight: true
+            compact: root.isCompactLayout
             centerScale: root.centerScale
             icon: "memory_alt"
             value: root.liveRam + "%"
@@ -100,6 +106,7 @@ Rectangle {
             id: disk
             Layout.fillWidth: true
             Layout.fillHeight: true
+            compact: root.isCompactLayout
             centerScale: root.centerScale
             icon: "hard_disk"
             value: root.liveDisk + "%"
@@ -116,6 +123,7 @@ Rectangle {
         id: res
 
         property real centerScale: 1.0
+        property bool compact: false
         property string icon: ""
         property string value: ""
         property int shapeType: MaterialShape.Circle
@@ -200,6 +208,7 @@ Rectangle {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
+                visible: !res.compact
                 text: res.icon
                 font.family: LockScreenConfig.fontIcon
                 font.pixelSize: Math.max(14, Math.round(res.shapeSize * 0.32))
@@ -210,7 +219,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 text: res.value
                 font {
-                    pixelSize: Math.max(11, Math.round(res.shapeSize * 0.23))
+                    pixelSize: Math.max(11, Math.round(res.shapeSize * (res.compact ? 0.34 : 0.23)))
                     family: LockScreenConfig.fontMetrics
                     weight: Font.DemiBold
                 }

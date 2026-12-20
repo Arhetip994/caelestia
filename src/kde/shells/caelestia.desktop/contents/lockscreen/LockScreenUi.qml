@@ -1,6 +1,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import Qt5Compat.GraphicalEffects
 
 import org.kde.plasma.components as PlasmaComponents3
@@ -42,9 +43,41 @@ Item {
     property bool showLogout: true
     property bool showReboot: false
     property bool showShutdown: false
+    property bool showClock: true
+    property bool showProfile: true
+    property bool showGreeting: true
+    property bool showWeather: true
+    property bool showSystemInfo: true
+    property bool showMedia: true
+    property bool showResources: true
+    property string secondaryScreenMode: "posterClock"
     property bool blurWallpaper: false
     property bool animateTransitions: true
     property bool configLoaded: false
+
+    readonly property bool isSecondaryScreen: {
+        const screens = Qt.application.screens;
+        if (!screens || screens.length <= 1)
+            return false;
+        let hasLandscape = false;
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i].width >= screens[i].height) {
+                hasLandscape = true;
+                break;
+            }
+        }
+        if (hasLandscape && lockScreenUi.isPortrait)
+            return true;
+        if (hasLandscape && !lockScreenUi.isPortrait) {
+            // If multiple landscape monitors exist, keep the first landscape as primary
+            for (let i = 0; i < screens.length; i++) {
+                if (screens[i].width >= screens[i].height)
+                    return Screen.name !== screens[i].name;
+            }
+        }
+        return Screen.name !== screens[0].name;
+    }
+    readonly property bool useSecondaryView: isSecondaryScreen && secondaryScreenMode !== "full"
 
     readonly property bool hasFingerprint: enableFprint && (fprintTries < maxFprintTries) && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
     readonly property bool fprintDisabledDueToTries: enableFprint && (fprintTries >= maxFprintTries) && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
@@ -74,7 +107,7 @@ Item {
     property var clTerms: []
 
     readonly property bool isAuthenticating: authHandler.isAuthenticating
-    readonly property var activePasswordPill: isPortrait ? portraitPasswordPill : passwordPill
+    readonly property var activePasswordPill: useSecondaryView ? null : (isPortrait ? portraitPasswordPill : passwordPill)
     property string authMessage: ""
     property bool viewVisible: true
     property bool ready: false
@@ -284,6 +317,22 @@ Item {
                     lockScreenUi.blurWallpaper = lk.blurWallpaper;
                 if (typeof lk.animateTransitions === "boolean")
                     lockScreenUi.animateTransitions = lk.animateTransitions;
+                if (typeof lk.showClock === "boolean")
+                    lockScreenUi.showClock = lk.showClock;
+                if (typeof lk.showProfile === "boolean")
+                    lockScreenUi.showProfile = lk.showProfile;
+                if (typeof lk.showGreeting === "boolean")
+                    lockScreenUi.showGreeting = lk.showGreeting;
+                if (typeof lk.showWeather === "boolean")
+                    lockScreenUi.showWeather = lk.showWeather;
+                if (typeof lk.showSystemInfo === "boolean")
+                    lockScreenUi.showSystemInfo = lk.showSystemInfo;
+                if (typeof lk.showMedia === "boolean")
+                    lockScreenUi.showMedia = lk.showMedia;
+                if (typeof lk.showResources === "boolean")
+                    lockScreenUi.showResources = lk.showResources;
+                if (typeof lk.secondaryScreenMode === "string")
+                    lockScreenUi.secondaryScreenMode = lk.secondaryScreenMode;
                 if (cfg.session && cfg.session.icons)
                     lockScreenUi.sessionIcons = cfg.session.icons;
                 if (typeof lk.showSleep === "boolean")
@@ -682,8 +731,17 @@ Item {
 
             readonly property real innerHeight: height - 2 * lockScreenUi.bgMargin
             readonly property real colSpacing: 16 * lockScreenUi.centerScale
-            readonly property real leftCardPool: innerHeight - 2 * colSpacing
-            readonly property real rightCardPool: innerHeight - 1 * colSpacing
+            readonly property int leftCardCount: (lockScreenUi.showWeather ? 1 : 0) + (lockScreenUi.showSystemInfo ? 1 : 0) + (lockScreenUi.showMedia ? 1 : 0)
+            readonly property int rightCardCount: (lockScreenUi.showResources ? 1 : 0) + 1
+            readonly property real leftCardPool: innerHeight - Math.max(0, leftCardCount - 1) * colSpacing
+            readonly property real rightCardPool: innerHeight - Math.max(0, rightCardCount - 1) * colSpacing
+            readonly property real weatherWeight: lockScreenUi.showWeather ? 0.18 : 0
+            readonly property real systemInfoWeight: lockScreenUi.showSystemInfo ? 0.35 : 0
+            readonly property real mediaWeight: lockScreenUi.showMedia ? 0.47 : 0
+            readonly property real leftWeightTotal: weatherWeight + systemInfoWeight + mediaWeight
+            readonly property real resourcesWeight: lockScreenUi.showResources ? 0.23 : 0
+            readonly property real notificationsWeight: 0.77
+            readonly property real rightWeightTotal: resourcesWeight + notificationsWeight
 
             readonly property real centerSpacing: innerHeight >= 680
                 ? Math.round(18 * lockScreenUi.centerScale)
@@ -697,7 +755,7 @@ Item {
             anchors.centerIn: parent
             width: lockScreenUi.lockLong
             height: lockScreenUi.lockShort
-            visible: !lockScreenUi.isPortrait
+            visible: !lockScreenUi.isPortrait && !lockScreenUi.useSecondaryView
             clip: true
 
             Behavior on height {
@@ -744,6 +802,7 @@ Item {
                 spacing: 40 * (lockScreenUi.lockHeight / 1080)
 
                 ColumnLayout {
+                    visible: landscapeContent.leftCardCount > 0
                     Layout.alignment: Qt.AlignTop
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -751,11 +810,12 @@ Item {
 
                     WeatherCard {
                         id: weatherCard
+                        visible: lockScreenUi.showWeather
                         opacity: Math.pow(lockScreenUi.transitionSideOpacity, 0.8)
                         transform: Translate { x: -4 * lockScreenUi.transitionSideOffset; y: -2.4 * lockScreenUi.transitionSideOffset }
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.round(landscapeContent.leftCardPool * 0.18)
+                        Layout.preferredHeight: landscapeContent.leftWeightTotal > 0 ? Math.round(landscapeContent.leftCardPool * landscapeContent.weatherWeight / landscapeContent.leftWeightTotal) : 0
                         implicitHeight: Layout.preferredHeight
                         cardRadius: lockScreenUi.cardRadius
                         centerScale: lockScreenUi.centerScale
@@ -767,11 +827,12 @@ Item {
 
                     CaelestiafetchCard {
                         id: fetchCard
+                        visible: lockScreenUi.showSystemInfo
                         opacity: Math.pow(lockScreenUi.transitionSideOpacity, 1.2)
                         transform: Translate { x: -4.5 * lockScreenUi.transitionSideOffset; y: 0 * lockScreenUi.transitionSideOffset }
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.round(landscapeContent.leftCardPool * 0.35)
+                        Layout.preferredHeight: landscapeContent.leftWeightTotal > 0 ? Math.round(landscapeContent.leftCardPool * landscapeContent.systemInfoWeight / landscapeContent.leftWeightTotal) : 0
                         implicitHeight: Layout.preferredHeight
                         cardRadius: lockScreenUi.cardRadius
                         centerScale: lockScreenUi.centerScale
@@ -789,12 +850,13 @@ Item {
 
                     MediaCard {
                         id: mediaCard
+                        visible: lockScreenUi.showMedia
                         opacity: Math.pow(lockScreenUi.transitionSideOpacity, 1.5)
                         transform: Translate { x: -4 * lockScreenUi.transitionSideOffset; y: 2.4 * lockScreenUi.transitionSideOffset }
 
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.preferredHeight: Math.max(0, landscapeContent.leftCardPool - weatherCard.Layout.preferredHeight - fetchCard.Layout.preferredHeight)
+                        Layout.preferredHeight: landscapeContent.leftWeightTotal > 0 ? Math.max(0, landscapeContent.leftCardPool * landscapeContent.mediaWeight / landscapeContent.leftWeightTotal) : 0
                         implicitHeight: Layout.preferredHeight
                         cardRadius: lockScreenUi.cardRadius
                         centerScale: lockScreenUi.centerScale
@@ -833,6 +895,7 @@ Item {
                         spacing: landscapeContent.centerSpacing
 
                         ClockWidget {
+                            visible: lockScreenUi.showClock
                             Layout.alignment: Qt.AlignHCenter
                             use12h: lockScreenUi.use12h
                             centerScale: lockScreenUi.centerScale
@@ -844,6 +907,7 @@ Item {
                         }
 
                         ProfileAvatar {
+                            visible: lockScreenUi.showProfile
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: landscapeContent.avatarMargin
                             Layout.bottomMargin: landscapeContent.avatarMargin
@@ -861,6 +925,7 @@ Item {
                         }
 
                         GreetingPill {
+                            visible: lockScreenUi.showGreeting
                             Layout.alignment: Qt.AlignHCenter
                             Layout.bottomMargin: landscapeContent.centerItemMargin
                             centerScale: lockScreenUi.centerScale
@@ -878,7 +943,7 @@ Item {
                             centerScale: lockScreenUi.centerScale
                             centerWidth: lockScreenUi.centerWidth
                             pillWidth: lockScreenUi.passwordPillWidth
-                            focus: !lockScreenUi.isPortrait
+                            focus: !lockScreenUi.isPortrait && !lockScreenUi.useSecondaryView
                             isAuthenticating: lockScreenUi.isAuthenticating
                             graceLocked: authHandler.graceLocked
                             lockoutActive: authHandler.lockoutActive
@@ -893,6 +958,70 @@ Item {
                             clPrimary: lockScreenUi.clPrimary
                             clPrimaryFg: lockScreenUi.clPrimaryFg
                             onLoginRequested: pass => lockScreenUi.startLogin(pass)
+                        }
+
+                        Rectangle {
+                            id: landscapeLayoutPill
+
+                            visible: landscapeKls.hasMultipleKeyboardLayouts
+                            Layout.alignment: Qt.AlignHCenter
+                            implicitWidth: layoutPillRow.implicitWidth + Math.round(24 * lockScreenUi.centerScale)
+                            implicitHeight: Math.max(26, Math.round(30 * lockScreenUi.centerScale))
+                            radius: implicitHeight / 2
+                            color: layoutPillMouse.containsMouse
+                                ? Qt.rgba(lockScreenUi.clPrimary.r, lockScreenUi.clPrimary.g, lockScreenUi.clPrimary.b, 0.22)
+                                : lockScreenUi.clCardBgHigh
+                            border.width: 1
+                            border.color: Qt.rgba(lockScreenUi.clSurfaceVariantFg.r, lockScreenUi.clSurfaceVariantFg.g, lockScreenUi.clSurfaceVariantFg.b, 0.18)
+
+                            PW.KeyboardLayoutSwitcher {
+                                id: landscapeKls
+
+                                anchors.fill: parent
+                                acceptedButtons: Qt.NoButton
+                            }
+
+                            RowLayout {
+                                id: layoutPillRow
+
+                                anchors.centerIn: parent
+                                spacing: Math.round(6 * lockScreenUi.centerScale)
+
+                                Text {
+                                    text: "keyboard"
+                                    font.family: LockScreenConfig.fontIcon
+                                    font.pixelSize: Math.max(14, Math.round(16 * lockScreenUi.centerScale))
+                                    color: lockScreenUi.clPrimary
+                                }
+
+                                Text {
+                                    text: {
+                                        const shortCode = landscapeKls.layoutNames.shortName ? landscapeKls.layoutNames.shortName.toUpperCase() : "";
+                                        const longName = landscapeKls.layoutNames.longName || "";
+                                        if (shortCode && longName && longName.toUpperCase() !== shortCode)
+                                            return shortCode + " · " + longName;
+                                        return shortCode || longName;
+                                    }
+                                    font {
+                                        family: LockScreenConfig.fontHeading
+                                        pixelSize: Math.max(11, Math.round(13 * lockScreenUi.centerScale))
+                                        weight: Font.DemiBold
+                                    }
+                                    color: lockScreenUi.clSurfaceFg
+                                }
+                            }
+
+                            MouseArea {
+                                id: layoutPillMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    landscapeKls.keyboardLayout.switchToNextLayout();
+                                    passwordPill.forceActiveFocus();
+                                }
+                            }
                         }
 
                         Session {
@@ -987,11 +1116,12 @@ Item {
 
                     ResourcesCard {
                         id: resourcesCard
+                        visible: lockScreenUi.showResources
                         opacity: Math.pow(lockScreenUi.transitionSideOpacity, 0.9)
                         transform: Translate { x: 4 * lockScreenUi.transitionSideOffset; y: -2.4 * lockScreenUi.transitionSideOffset }
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.round(landscapeContent.rightCardPool * 0.23)
+                        Layout.preferredHeight: landscapeContent.rightWeightTotal > 0 ? Math.round(landscapeContent.rightCardPool * landscapeContent.resourcesWeight / landscapeContent.rightWeightTotal) : 0
                         implicitHeight: Layout.preferredHeight
                         cardRadius: lockScreenUi.cardRadius
                         centerScale: lockScreenUi.centerScale
@@ -1023,7 +1153,7 @@ Item {
                         transform: Translate { x: 4.5 * lockScreenUi.transitionSideOffset; y: 2.4 * lockScreenUi.transitionSideOffset }
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.preferredHeight: Math.max(0, landscapeContent.rightCardPool - resourcesCard.Layout.preferredHeight)
+                        Layout.preferredHeight: landscapeContent.rightWeightTotal > 0 ? Math.max(0, landscapeContent.rightCardPool * landscapeContent.notificationsWeight / landscapeContent.rightWeightTotal) : 0
                         cardRadius: lockScreenUi.cardRadius
                         centerScale: lockScreenUi.centerScale
                         liveNotifs: notifSync.items
@@ -1048,9 +1178,9 @@ Item {
             id: portraitContent
 
             anchors.centerIn: parent
-            width: Math.min(parent.width * 0.9, lockScreenUi.lockShort)
-            height: portraitLayout.implicitHeight + 64 * lockScreenUi.centerScale
-            visible: lockScreenUi.isPortrait
+            width: Math.min(parent.width * 0.92, 900 * lockScreenUi.centerScale)
+            height: Math.min(parent.height * 0.94, portraitLayout.implicitHeight + 64 * lockScreenUi.centerScale)
+            visible: lockScreenUi.isPortrait && !lockScreenUi.useSecondaryView
             clip: true
 
             Behavior on height {
@@ -1104,12 +1234,14 @@ Item {
                 }
 
                 RowLayout {
+                    visible: lockScreenUi.showProfile || lockScreenUi.showClock
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
                     spacing: 24 * lockScreenUi.centerScale
 
                     ProfileAvatar {
-                        Layout.preferredWidth: lockScreenUi.centerWidth * 0.4
+                        visible: lockScreenUi.showProfile
+                        Layout.preferredWidth: lockScreenUi.centerWidth * 0.55
                         Layout.preferredHeight: Layout.preferredWidth
                         centerScale: lockScreenUi.centerScale
                         profileShape: lockScreenUi.profilePicShape
@@ -1121,6 +1253,7 @@ Item {
                     }
 
                     ClockWidget {
+                        visible: lockScreenUi.showClock
                         Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                         use12h: lockScreenUi.use12h
                         centerScale: lockScreenUi.centerScale
@@ -1133,6 +1266,7 @@ Item {
                 }
 
                 GreetingPill {
+                    visible: lockScreenUi.showGreeting
                     Layout.alignment: Qt.AlignHCenter
                     Layout.bottomMargin: 8 * lockScreenUi.centerScale
                     centerScale: lockScreenUi.centerScale
@@ -1273,6 +1407,31 @@ Item {
                     Layout.fillWidth: true
                 }
             }
+        }
+
+        SecondaryMonitorView {
+            id: secondaryMonitorView
+
+            anchors.fill: parent
+            visible: lockScreenUi.useSecondaryView && lockScreenUi.secondaryScreenMode !== "wallpaper"
+            mode: lockScreenUi.secondaryScreenMode
+            use12h: lockScreenUi.use12h
+            centerScale: lockScreenUi.centerScale
+            bgRadius: lockScreenUi.bgRadius
+            cardRadius: lockScreenUi.cardRadius
+            mediaInfo: lockScreenUi.liveMedia
+            blurSource: wallpaperBlur
+            clSurface: lockScreenUi.clSurface
+            clSurfaceContainer: lockScreenUi.clCardBg
+            clSurfaceContainerHigh: lockScreenUi.clCardBgHigh
+            clSurfaceFg: lockScreenUi.clSurfaceFg
+            clSurfaceVariantFg: lockScreenUi.clSurfaceVariantFg
+            clPrimary: lockScreenUi.clPrimary
+            clSecondary: lockScreenUi.clSecondary
+            clPrimaryFg: lockScreenUi.clPrimaryFg
+            onPreviousRequested: mediaActionSource.sendAction("previous")
+            onPlayPauseRequested: mediaActionSource.sendAction("playPause")
+            onNextRequested: mediaActionSource.sendAction("next")
         }
     }
 }
