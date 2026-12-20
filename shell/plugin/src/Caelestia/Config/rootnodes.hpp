@@ -23,6 +23,7 @@
 #include "overviewconfig.hpp"
 #include "serviceconfig.hpp"
 #include "sessionconfig.hpp"
+#include "sddmconfig.hpp"
 #include "sidebarconfig.hpp"
 #include "tabswitchconfig.hpp"
 #include "tokens.hpp"
@@ -52,6 +53,7 @@ class ConfigRoot : public settings::RootNode {
     CONFIG_SUBOBJECT(OverviewConfig, overview)
     CONFIG_SUBOBJECT(ServiceConfig, services)
     CONFIG_SUBOBJECT(SessionConfig, session)
+    CONFIG_SUBOBJECT(SddmConfig, sddm)
     CONFIG_SUBOBJECT(SidebarConfig, sidebar)
     CONFIG_SUBOBJECT(UtilitiesConfig, utilities)
     CONFIG_SUBOBJECT(WInfoConfig, winfo)

@@ -1569,6 +1569,13 @@ QtObject {
             subPage: "displays"
         },
         {
+            label: qsTr("Desktop icons"),
+            description: qsTr("Choose whether desktop icons appear on this monitor"),
+            section: qsTr("Displays"),
+            pageIdx: 4,
+            subPage: "displays"
+        },
+        {
             label: qsTr("Mouse & touchpad"),
             section: qsTr("Displays"),
             pageIdx: 4,
@@ -1853,6 +1860,20 @@ QtObject {
         },
         {
             label: qsTr("Show file thumbnails"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
+            label: qsTr("Extra horizontal spacing"),
+            description: qsTr("Added to the current grid spacing"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
+            label: qsTr("Extra vertical spacing"),
+            description: qsTr("Added below each desktop row"),
             section: qsTr("Fork Settings"),
             pageIdx: 1,
             subPage: "forkSettings"
@@ -2384,6 +2405,62 @@ QtObject {
             subPage: "lockScreen"
         },
         {
+            label: qsTr("Secondary monitor mode"),
+            description: qsTr("Choose what is displayed on secondary or vertical monitors while locked"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Clock"),
+            description: qsTr("Show the clock on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Profile picture"),
+            description: qsTr("Show your profile picture on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Greeting"),
+            description: qsTr("Show the greeting on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Weather"),
+            description: qsTr("Show weather on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("System information"),
+            description: qsTr("Show Caelestia system information on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Media player"),
+            description: qsTr("Show media controls on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Resource monitor"),
+            description: qsTr("Show CPU, memory and storage usage on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
             label: qsTr("Sleep"),
             description: qsTr("Show sleep action on the lock screen"),
             section: qsTr("Lock Screen"),
@@ -2424,6 +2501,20 @@ QtObject {
             section: qsTr("Lock Screen"),
             pageIdx: 0,
             subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Welcome message"),
+            description: qsTr("Choose whether the login screen shows its welcome message"),
+            section: qsTr("Login Screen"),
+            pageIdx: 0,
+            subPage: "loginScreen"
+        },
+        {
+            label: qsTr("Video background"),
+            description: qsTr("Play a video wallpaper on the SDDM login screen when one is available"),
+            section: qsTr("Login Screen"),
+            pageIdx: 0,
+            subPage: "loginScreen"
         },
         {
             label: qsTr("Wi-Fi"),

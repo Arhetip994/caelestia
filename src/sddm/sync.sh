@@ -89,6 +89,14 @@ fi
 
 CAEL_STATE="$REAL_HOME/.local/state/caelestia"
 THEME_DIR="/usr/share/sddm/themes/caelestia"
+SHELL_CONFIG="$REAL_HOME/.config/caelestia/shell.json"
+if [[ "${1:-}" = "--posthook" && "${2:-}" = "--shell-config" ]]; then
+    if [[ "$#" -ne 3 || "$3" != /* ]]; then
+        echo "ERROR: --shell-config requires an absolute path." >&2
+        exit 1
+    fi
+    SHELL_CONFIG="$3"
+fi
 
 CAELESTIA_BIN=""
 for candidate in "$REAL_HOME/.local/bin/caelestia" /usr/local/bin/caelestia /usr/bin/caelestia; do
@@ -242,6 +250,131 @@ if [[ -f "$THEME_CONF_DEST" ]]; then
 
     sed -i "s/^os=.*/os=$sys_os_escaped/" "$THEME_CONF_DEST"
     sed -i "s/^host=.*/host=$sys_host_escaped/" "$THEME_CONF_DEST"
+fi
+
+# Apply only the SDDM options exposed by Nexus. Read the shell config as the
+# desktop user and accept a small allowlist of validated values so generated
+# theme colours and other theme settings remain intact.
+if [[ -f "$THEME_CONF_DEST" ]]; then
+    # Mini enables the welcome message by default; full disables it.
+    WELCOME_DEFAULT=false
+    [[ ! -d "$THEME_DIR/singletons" ]] || WELCOME_DEFAULT=true
+    LOGIN_OVERRIDES="$(sudo -H -u "$REAL_USER" python3 - "$SHELL_CONFIG" "$WELCOME_DEFAULT" <<'PY'
+import json
+import sys
+
+try:
+    try:
+        with open(sys.argv[1], "rb") as source:
+            raw = source.read(8 * 1024 * 1024 + 1)
+        if len(raw) > 8 * 1024 * 1024:
+            raise ValueError("shell config is too large")
+        config = json.loads(raw)
+    except FileNotFoundError:
+        config = {}
+    settings = config.get("sddm", {}) if isinstance(config, dict) else {}
+    if not isinstance(settings, dict):
+        raise ValueError("invalid SDDM settings")
+
+    welcome_mode = settings.get("welcomeMessageMode", 0)
+    welcome_value = sys.argv[2]
+    if isinstance(welcome_mode, int) and not isinstance(welcome_mode, bool):
+        if welcome_mode == 1:
+            welcome_value = "true"
+        elif welcome_mode == 2:
+            welcome_value = "false"
+    print("enableWelcomeMessage=" + welcome_value)
+
+    video_enabled = settings.get("backgroundVideoEnabled", True)
+    if isinstance(video_enabled, bool):
+        print("backgroundVideoEnabled=" + ("true" if video_enabled else "false"))
+except (OSError, ValueError, json.JSONDecodeError) as error:
+    print("WARNING: could not read SDDM settings: " + str(error), file=sys.stderr)
+    raise SystemExit(1)
+PY
+)" || { LOGIN_OVERRIDES=""; FAILED=1; }
+
+    if [[ -n "$LOGIN_OVERRIDES" ]]; then
+        if ! python3 - "$THEME_CONF_DEST" "$LOGIN_OVERRIDES" <<'PY'
+import re
+import os
+import stat
+import sys
+import tempfile
+
+path, raw_overrides = sys.argv[1:]
+allowed = {"enableWelcomeMessage", "backgroundVideoEnabled"}
+overrides = {}
+for line in raw_overrides.splitlines():
+    key, sep, value = line.partition("=")
+    if sep and key in allowed and value in {"true", "false"}:
+        overrides[key] = value
+
+if not overrides:
+    raise SystemExit(0)
+
+with open(path, "r", encoding="utf-8") as source:
+    lines = source.readlines()
+if lines and not lines[-1].endswith("\n"):
+    lines[-1] += "\n"
+
+output = []
+in_general = False
+seen = set()
+for line in lines:
+    section = re.match(r"^\s*\[([^]]+)\]\s*$", line)
+    if section:
+        if in_general:
+            for key, value in overrides.items():
+                if key not in seen:
+                    output.append(f"{key}={value}\n")
+                    seen.add(key)
+        in_general = section.group(1).strip().lower() == "general"
+        output.append(line)
+        continue
+
+    if in_general:
+        match = re.match(r"^\s*([A-Za-z][A-Za-z0-9_]*)\s*=", line)
+        if match and match.group(1) in overrides:
+            key = match.group(1)
+            output.append(f"{key}={overrides[key]}\n")
+            seen.add(key)
+            continue
+    output.append(line)
+
+if in_general:
+    for key, value in overrides.items():
+        if key not in seen:
+            output.append(f"{key}={value}\n")
+            seen.add(key)
+elif not any(re.match(r"^\s*\[General\]\s*$", line, re.IGNORECASE) for line in lines):
+    output.insert(0, "[General]\n")
+    output[1:1] = [f"{key}={value}\n" for key, value in overrides.items()]
+
+metadata = os.stat(path)
+fd, temporary_path = tempfile.mkstemp(prefix=".theme.conf.", dir=os.path.dirname(path))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as destination:
+        destination.writelines(output)
+        destination.flush()
+        os.fsync(destination.fileno())
+        os.fchmod(destination.fileno(), stat.S_IMODE(metadata.st_mode))
+        os.fchown(destination.fileno(), metadata.st_uid, metadata.st_gid)
+    os.replace(temporary_path, path)
+except Exception:
+    try:
+        os.unlink(temporary_path)
+    except OSError:
+        pass
+    raise
+PY
+        then
+            echo "WARNING: could not apply SDDM settings" >&2
+            FAILED=1
+        else
+            echo "✓ Applied SDDM settings"
+        fi
+    fi
 fi
 
 WALLPAPER_SRC="$CAEL_STATE/wallpaper/current"

@@ -96,6 +96,17 @@ QtObject {
             }
 
             Page {
+                key: "loginScreen"
+                label: qsTr("Login Screen")
+                icon: "login"
+                section: qsTr("Login Screen")
+                status: qsTr("Configure the Caelestia SDDM login screen")
+                description: qsTr("Welcome message and video background settings for the SDDM login screen")
+                keywords: ["login", "greeter", "sddm", "welcome", "video background"]
+                component: Qt.resolvedUrl("pages/wallandstyle/LoginScreenPage.qml").toString()
+            }
+
+            Page {
                 key: "colourSelect"
                 label: qsTr("Colors")
                 icon: "palette"

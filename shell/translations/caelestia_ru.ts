@@ -5959,6 +5959,10 @@
         <source>Remove Widget</source>
         <translation>Удалить виджет</translation>
     </message>
+    <message>
+        <source>Create Desktop Area</source>
+        <translation>Создать область рабочего стола</translation>
+    </message>
 </context>
 <context>
     <name>DesktopIcons</name>
@@ -5990,6 +5994,10 @@
         <location line="+587"/>
         <source>%1 could not complete the request</source>
         <translation>%1 не удалось выполнить запрос</translation>
+    </message>
+    <message>
+        <source>New Area</source>
+        <translation>Новая область</translation>
     </message>
 </context>
 <context>
@@ -6391,6 +6399,51 @@ Click to continue</source>
         <location line="+1"/>
         <source>High dynamic range, and the wide colour gamut that goes with it</source>
         <translation>Расширенный динамический диапазон и широкий цветовой охват</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="75"/>
+        <source>Hidden</source>
+        <translation>Скрыты</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="79"/>
+        <source>Shown</source>
+        <translation>Показаны</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="85"/>
+        <source>Use global setting</source>
+        <translation>Использовать общую настройку</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="229"/>
+        <source>Desktop on this monitor</source>
+        <translation>Рабочий стол на этом мониторе</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="235"/>
+        <source>Desktop icons</source>
+        <translation>Значки рабочего стола</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="236"/>
+        <source>Choose whether desktop icons appear on this monitor</source>
+        <translation>Выберите, показывать ли значки рабочего стола на этом мониторе</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="255"/>
+        <source>Related settings</source>
+        <translation>Связанные настройки</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="265"/>
+        <source>Wallpaper settings</source>
+        <translation>Настройки обоев</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/DisplayPage.qml" line="266"/>
+        <source>Set a different wallpaper and scaling for each monitor</source>
+        <translation>Установить отдельные обои и масштабирование для каждого монитора</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -9398,6 +9451,117 @@ Click to continue</source>
     </message>
     <message>
         <location line="+10"/>
+        <source>Weather, system information, media and resource cards are available in the landscape layout</source>
+        <translation>Карточки погоды, сведений о системе, музыки и ресурсов доступны в горизонтальной раскладке</translation>
+    </message>
+    <message>
+        <source>Secondary monitor</source>
+        <translation>Второй монитор</translation>
+    </message>
+    <message>
+        <source>Secondary monitor mode</source>
+        <translation>Режим второго монитора</translation>
+    </message>
+    <message>
+        <source>Choose what is displayed on secondary or vertical monitors while locked</source>
+        <translation>Выберите, что показывать на дополнительном или вертикальном мониторе</translation>
+    </message>
+    <message>
+        <source>Wallpaper only</source>
+        <translation>Только обои</translation>
+    </message>
+    <message>
+        <source>Poster clock</source>
+        <translation>Постерные часы</translation>
+    </message>
+    <message>
+        <source>Calendar</source>
+        <translation>Календарь</translation>
+    </message>
+    <message>
+        <source>Media &amp; lyrics</source>
+        <translation>Музыка и текст</translation>
+    </message>
+    <message>
+        <source>Same as primary</source>
+        <translation>Как на главном</translation>
+    </message>
+    <message>
+        <source>Visible components</source>
+        <translation>Видимые элементы</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Clock</source>
+        <translation>Часы</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the clock on the lock screen</source>
+        <translation>Показывать часы на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Profile picture</source>
+        <translation>Аватар</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show your profile picture on the lock screen</source>
+        <translation>Показывать ваш аватар на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Greeting</source>
+        <translation>Приветствие</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the greeting on the lock screen</source>
+        <translation>Показывать приветствие на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Weather</source>
+        <translation>Погода</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show weather on the lock screen</source>
+        <translation>Показывать погоду на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>System information</source>
+        <translation>Сведения о системе</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show Caelestia system information on the lock screen</source>
+        <translation>Показывать сведения Caelestia о системе на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Media player</source>
+        <translation>Медиаплеер</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show media controls on the lock screen</source>
+        <translation>Показывать управление музыкой на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Resource monitor</source>
+        <translation>Монитор ресурсов</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show CPU, memory and storage usage on the lock screen</source>
+        <translation>Показывать загрузку процессора, памяти и диска на экране блокировки</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Session icons</source>
         <translation>Значки сеанса</translation>
     </message>
@@ -11532,6 +11696,61 @@ Click to continue</source>
     </message>
 </context>
 <context>
+    <name>LoginScreenPage</name>
+    <message>
+        <source>Login Screen</source>
+        <translation>Экран входа</translation>
+    </message>
+    <message>
+        <source>Applying…</source>
+        <translation>Применение…</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>Применить изменения</translation>
+    </message>
+    <message>
+        <source>Login screen updated</source>
+        <translation>Экран входа обновлён</translation>
+    </message>
+    <message>
+        <source>Could not update login screen</source>
+        <translation>Не удалось обновить экран входа</translation>
+    </message>
+    <message>
+        <source>The SDDM sync helper could not be run</source>
+        <translation>Не удалось запустить синхронизацию SDDM</translation>
+    </message>
+    <message>
+        <source>Follow theme default</source>
+        <translation>Как задано в теме</translation>
+    </message>
+    <message>
+        <source>Show welcome message</source>
+        <translation>Показывать приветствие</translation>
+    </message>
+    <message>
+        <source>Hide welcome message</source>
+        <translation>Скрыть приветствие</translation>
+    </message>
+    <message>
+        <source>Welcome message</source>
+        <translation>Приветствие</translation>
+    </message>
+    <message>
+        <source>Choose whether the login screen shows its welcome message</source>
+        <translation>Выберите, показывать ли приветствие на экране входа</translation>
+    </message>
+    <message>
+        <source>Video background</source>
+        <translation>Видеообои</translation>
+    </message>
+    <message>
+        <source>Play a video wallpaper on the SDDM login screen when one is available</source>
+        <translation>Воспроизводить видеообои на экране входа SDDM, если доступно видео</translation>
+    </message>
+</context>
+<context>
     <name>PageCompRegistry</name>
     <message>
         <source>Fork Settings</source>
@@ -11637,6 +11856,14 @@ Click to continue</source>
         <location line="+1"/>
         <source>Configure lock screen wallpaper sync and biometric fingerprint unlocking</source>
         <translation>Настройка синхронизации обоев экрана блокировки и разблокировки по отпечатку пальца</translation>
+    </message>
+    <message>
+        <source>Configure the Caelestia SDDM login screen</source>
+        <translation>Настройка экрана входа Caelestia SDDM</translation>
+    </message>
+    <message>
+        <source>Welcome message and video background settings for the SDDM login screen</source>
+        <translation>Настройки приветствия и видеофона экрана входа SDDM</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -17288,6 +17515,22 @@ Click to continue</source>
         <location line="+6"/>
         <source>Random order</source>
         <translation>Случайный порядок</translation>
+    </message>
+    <message>
+        <source>Extra horizontal spacing</source>
+        <translation>Дополнительный интервал по горизонтали</translation>
+    </message>
+    <message>
+        <source>Added to the current grid spacing</source>
+        <translation>Добавляется к текущему расстоянию в сетке</translation>
+    </message>
+    <message>
+        <source>Extra vertical spacing</source>
+        <translation>Дополнительный интервал по вертикали</translation>
+    </message>
+    <message>
+        <source>Added below each desktop row</source>
+        <translation>Добавляется под каждым рядом рабочего стола</translation>
     </message>
 </context>
 <context>
@@ -22955,6 +23198,26 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
         <translation>Показывать миниатюры файлов</translation>
     </message>
     <message>
+        <source>Remove all desktop areas</source>
+        <translation>Удалить все области рабочего стола</translation>
+    </message>
+    <message>
+        <source>Desktop icons will stay in place</source>
+        <translation>Значки рабочего стола останутся на месте</translation>
+    </message>
+    <message>
+        <source>Remove all desktop areas?</source>
+        <translation>Удалить все области рабочего стола?</translation>
+    </message>
+    <message>
+        <source>This removes area frames from every display. Desktop icons stay in place.</source>
+        <translation>Будут удалены рамки областей на всех мониторах. Значки останутся на месте.</translation>
+    </message>
+    <message>
+        <source>Remove areas</source>
+        <translation>Удалить области</translation>
+    </message>
+    <message>
         <source>Display for new desktop items</source>
         <translation>Монитор для новых элементов рабочего стола</translation>
     </message>
@@ -22977,6 +23240,26 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
     <message>
         <source>Use compact rows, rounded icons, thumbnails and DP-3 when available</source>
         <translation>Включить компактные ряды, скругление и миниатюры, выбрать DP-3 при наличии</translation>
+    </message>
+    <message>
+        <source>Icon spacing</source>
+        <translation>Интервалы между значками</translation>
+    </message>
+    <message>
+        <source>Extra horizontal spacing</source>
+        <translation>Дополнительный интервал по горизонтали</translation>
+    </message>
+    <message>
+        <source>Added to the current grid spacing</source>
+        <translation>Добавляется к текущему расстоянию в сетке</translation>
+    </message>
+    <message>
+        <source>Extra vertical spacing</source>
+        <translation>Дополнительный интервал по вертикали</translation>
+    </message>
+    <message>
+        <source>Added below each desktop row</source>
+        <translation>Добавляется под каждым рядом рабочего стола</translation>
     </message>
 </context>
 </TS>
