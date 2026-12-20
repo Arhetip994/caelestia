@@ -74,11 +74,6 @@ PageBase {
             enabled: !Config.background.disableQuickshellDesktop
             onToggled: {
                 GlobalConfig.background.desktopIconsEnabled = checked;
-                for (let i = 0; i < Quickshell.screens.length; i++) {
-                    let sConf = GlobalConfig.forScreen(Quickshell.screens[i].name);
-                    if (sConf)
-                        sConf.background.resetOption("desktopIconsEnabled");
-                }
                 GlobalConfig.save();
             }
         }

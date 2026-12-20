@@ -135,13 +135,10 @@ Singleton {
         return GlobalConfig.forScreen(screenName).background.desktopIconsEnabled;
     }
 
-    // Flips the icons as seen on the given screen and applies the result to
-    // every screen, dropping per-screen overrides so they stay in step.
+    // Override only this screen, leaving the global default and other screens alone.
     function toggleIcons(screenName: string): void {
         const nextState = !iconsShownOn(screenName);
-        GlobalConfig.background.desktopIconsEnabled = nextState;
-        for (const screen of Quickshell.screens)
-            GlobalConfig.forScreen(screen.name)?.background.resetOption("desktopIconsEnabled");
+        GlobalConfig.forScreen(screenName).background.desktopIconsEnabled = nextState;
         GlobalConfig.save();
     }
 

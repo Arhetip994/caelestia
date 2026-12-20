@@ -21,10 +21,14 @@ Singleton {
     // Group id -> { name, members: [file name, ...], size: { w, h } }. A size
     // above 1x1 shows the group as a large folder.
     property var groups: ({})
+    // Desktop area id -> { name, col, row, w, h, screen }.
+    property var fences: ({})
     // Widget id -> { type, size: { w, h }, config: {}, locked?: bool }.
     property var widgets: ({})
     property int iconSize: 64
     property bool compactRows: true
+    property int extraHorizontalSpacing: 0
+    property int extraVerticalSpacing: 0
     property string preferredScreen: "DP-3"
     property bool autoArrange: false
     // Clip full-colour icons to a rounded square.
@@ -166,8 +170,30 @@ Singleton {
         scheduleSave();
     }
 
+    function setFences(next: var): void {
+        fences = next;
+        scheduleSave();
+    }
+
     function setCompactRows(compact: bool): void {
         compactRows = compact;
+        scheduleSave();
+    }
+
+    function normaliseSpacing(spacing: var): int {
+        const numeric = Number(spacing);
+        if (!Number.isFinite(numeric))
+            return 0;
+        return Math.max(0, Math.min(64, Math.round(numeric / 4) * 4));
+    }
+
+    function setExtraHorizontalSpacing(spacing: int): void {
+        extraHorizontalSpacing = normaliseSpacing(spacing);
+        scheduleSave();
+    }
+
+    function setExtraVerticalSpacing(spacing: int): void {
+        extraVerticalSpacing = normaliseSpacing(spacing);
         scheduleSave();
     }
 
@@ -227,7 +253,7 @@ Singleton {
         let id;
         do
             id = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-        while (id in groups || id in widgets);
+        while (id in groups || id in widgets || id in fences);
         return id;
     }
 
@@ -249,6 +275,7 @@ Singleton {
         }
         const nextPositions = {};
         const nextGroups = {};
+        const nextFences = {};
         const nextWidgets = {};
         const size = v => v && v.w >= 1 && v.h >= 1 ? { w: v.w | 0, h: v.h | 0 } : { w: 1, h: 1 };
         if (Array.isArray(data)) {
@@ -287,6 +314,37 @@ Singleton {
                         nextGroups[id] = { name: String(g.name ?? ""), members: g.members.filter(m => typeof m === "string"), size: size(g.size) };
                 }
             }
+            if (Array.isArray(data.fences)) {
+                for (const f of data.fences)
+                    if (f && typeof f.id === "string") {
+                        const fence = {
+                            name: String(f.name ?? ""),
+                            col: Math.max(0, f.col | 0),
+                            row: Math.max(0, f.row | 0),
+                            w: Math.max(2, f.w | 0),
+                            h: Math.max(2, f.h | 0)
+                        };
+                        if (typeof f.screen === "string" && f.screen.length > 0)
+                            fence.screen = f.screen;
+                        nextFences[f.id] = fence;
+                    }
+            } else if (data.fences && typeof data.fences === "object") {
+                for (const id in data.fences) {
+                    const f = data.fences[id];
+                    if (f && typeof f === "object") {
+                        const fence = {
+                            name: String(f.name ?? ""),
+                            col: Math.max(0, f.col | 0),
+                            row: Math.max(0, f.row | 0),
+                            w: Math.max(2, f.w | 0),
+                            h: Math.max(2, f.h | 0)
+                        };
+                        if (typeof f.screen === "string" && f.screen.length > 0)
+                            fence.screen = f.screen;
+                        nextFences[id] = fence;
+                    }
+                }
+            }
             if (Array.isArray(data.widgets)) {
                 for (const w of data.widgets)
                     if (w && typeof w.id === "string" && typeof w.type === "string")
@@ -311,6 +369,8 @@ Singleton {
             const prefs = (data.prefs && typeof data.prefs === "object") ? data.prefs : {};
             const resolvedIconSize = prefs.iconSize ?? data.iconSize ?? data.icon_size;
             compactRows = prefs.compactRows !== false;
+            extraHorizontalSpacing = normaliseSpacing(prefs.extraHorizontalSpacing);
+            extraVerticalSpacing = normaliseSpacing(prefs.extraVerticalSpacing);
             preferredScreen = typeof prefs.preferredScreen === "string" ? prefs.preferredScreen : "DP-3";
             if (iconSizes.indexOf(resolvedIconSize) !== -1)
                 iconSize = resolvedIconSize;
@@ -351,6 +411,7 @@ Singleton {
             defaultsNeeded = true;
         positions = nextPositions;
         groups = nextGroups;
+        fences = nextFences;
         widgets = nextWidgets;
         loaded = true;
     }
@@ -418,6 +479,14 @@ Singleton {
         const groupList = [];
         for (const id in groups)
             groupList.push({ id, name: groups[id].name, members: groups[id].members, size: groups[id].size ?? { w: 1, h: 1 } });
+        const fenceList = [];
+        for (const id in fences) {
+            const f = fences[id];
+            const item = { id, name: f.name, col: f.col, row: f.row, w: f.w, h: f.h };
+            if (f.screen)
+                item.screen = f.screen;
+            fenceList.push(item);
+        }
         const widgetList = [];
         for (const id in widgets)
             widgetList.push({
@@ -429,9 +498,10 @@ Singleton {
             });
         return JSON.stringify({
             version: 2,
-            prefs: { iconSize, compactRows, preferredScreen, autoArrange, sortKey, roundIcons, showPreviews, widgetOutlines, defaultsSeeded },
+            prefs: { iconSize, compactRows, extraHorizontalSpacing, extraVerticalSpacing, preferredScreen, autoArrange, sortKey, roundIcons, showPreviews, widgetOutlines, defaultsSeeded },
             items,
             groups: groupList,
+            fences: fenceList,
             widgets: widgetList
         });
     }

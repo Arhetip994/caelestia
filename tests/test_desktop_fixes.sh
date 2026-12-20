@@ -72,6 +72,71 @@ for (const key in out)
 assert.strictEqual(outside, 2);'
 }
 
+test_icon_visibility_controls_preserve_other_monitor_choices() {
+    have_node || { skip_test "node is not installed"; return 0; }
+    local output
+    output="$(node - "$REPO_ROOT" 2>&1 <<'JS'
+const fs = require("fs");
+const assert = require("assert");
+const repo = process.argv[2];
+const page = fs.readFileSync(repo + "/shell/modules/nexus/pages/desktop/DesktopSettingsPage.qml", "utf8");
+const store = fs.readFileSync(repo + "/shell/services/ContextMenuStore.qml", "utf8");
+const globalHandler = page.match(/text: qsTr\("Show Desktop Icons"\)[\s\S]*?onToggled: \{([\s\S]*?)^            \}/m);
+assert.ok(globalHandler, "the global icon toggle handler must be found");
+function body(name) {
+    const match = store.match(new RegExp("    function " + name + "\\([^\\n]*\\)\\s*:\\s*\\w+\\s*\\{([\\s\\S]*?)^    \\}", "m"));
+    assert.ok(match, name + " must be found");
+    return match[1];
+}
+for (const initial of [false, true]) {
+    let saves = 0;
+    const GlobalConfig = {
+        background: { desktopIconsEnabled: initial },
+        forScreen: name => screens[name],
+        save: () => saves++
+    };
+    const screens = {};
+    for (const [name, override] of [["inherited", undefined], ["shown", true], ["hidden", false], ["disconnected", true]]) {
+        screens[name] = { background: {
+            override,
+            get desktopIconsEnabled() { return this.override ?? GlobalConfig.background.desktopIconsEnabled; },
+            set desktopIconsEnabled(value) { this.override = value; },
+            resetOption() { this.override = undefined; }
+        } };
+    }
+    const Quickshell = { screens: ["inherited", "shown", "hidden"].map(name => ({ name })) };
+    const setGlobal = new Function("GlobalConfig", "Quickshell", "checked", globalHandler[1]);
+    for (const checked of [!initial, initial]) {
+        setGlobal(GlobalConfig, Quickshell, checked);
+        assert.strictEqual(GlobalConfig.background.desktopIconsEnabled, checked);
+        assert.strictEqual(screens.inherited.background.desktopIconsEnabled, checked);
+        assert.strictEqual(screens.inherited.background.override, undefined);
+        assert.strictEqual(screens.shown.background.override, true, "explicit shown choice must survive global changes");
+        assert.strictEqual(screens.hidden.background.override, false, "explicit hidden choice must survive global changes");
+        assert.strictEqual(screens.disconnected.background.override, true);
+    }
+    const iconsShownOn = new Function("GlobalConfig", "screenName", body("iconsShownOn")).bind(null, GlobalConfig);
+    const toggle = new Function("GlobalConfig", "Quickshell", "iconsShownOn", "screenName", body("toggleIcons"))
+        .bind(null, GlobalConfig, Quickshell, iconsShownOn);
+    for (const target of ["inherited", "shown", "hidden"]) {
+        for (let repeat = 0; repeat < 2; repeat++) {
+            const before = Object.fromEntries(Object.entries(screens).map(([name, config]) => [name, config.background.override]));
+            const wasShown = iconsShownOn(target);
+            toggle(target);
+            assert.strictEqual(iconsShownOn(target), !wasShown, "toggle must invert the target's effective value");
+            assert.strictEqual(GlobalConfig.background.desktopIconsEnabled, initial, "context menu must preserve the global default");
+            for (const name of Object.keys(screens)) {
+                if (name !== target)
+                    assert.strictEqual(screens[name].background.override, before[name], "context menu must preserve " + name);
+            }
+        }
+    }
+    assert.strictEqual(saves, 8, "each action must save");
+}
+JS
+    )" || fail_with_output "icon visibility changes must respect monitor overrides" "$output"
+}
+
 test_clock_content_stays_inside_narrow_sizes() {
     assert_contains "$CLOCK_SRC" 'fontSizeMode: root.wide ? Text.HorizontalFit : Text.Fit' "the time must shrink to fit when stacked above the weather"
     assert_contains "$CLOCK_SRC" 'elide: Text.ElideRight' "the temperature must elide instead of overflowing"

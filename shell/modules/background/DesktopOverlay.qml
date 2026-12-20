@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Caelestia.Config
+import "desktopicons"
 import qs.services
 
 // The desktop's own chrome, drawn above every background layer: the edge of each card
@@ -11,8 +12,7 @@ import qs.services
 Item {
     id: root
 
-    // Typed, so the three things this draws stay the icons layer's business: the cards
-    // (not every tile) and the two rectangles it measures.
+    // The icons layer owns the cards, desktop areas and selection rectangle.
     property DesktopIcons icons: null
 
     readonly property var cards: root.icons ? root.icons.cardTiles : []
@@ -55,6 +55,18 @@ Item {
                 border.width: 2
                 border.color: Colours.palette.m3primary
             }
+        }
+    }
+
+    Repeater {
+        model: root.icons?.iconsEnabled ? root.icons.screenFences : []
+
+        DesktopFence {
+            required property var modelData
+
+            controller: root.icons
+            fence: modelData
+            gridOrigin: root.origin
         }
     }
 

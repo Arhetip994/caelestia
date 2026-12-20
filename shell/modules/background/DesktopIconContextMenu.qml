@@ -125,6 +125,12 @@ Controls.Menu {
             onClicked: root.controller?.groupSelection()
         },
         Controls.MenuItem {
+            text: qsTr("Create Desktop Area")
+            icon: "select_all"
+            visible: root.groupId === "" && (root.controller?.fenceable(root.keys) ?? false)
+            onClicked: root.controller?.createFence(root.keys)
+        },
+        Controls.MenuItem {
             text: qsTr("Ungroup")
             icon: "folder_off"
             visible: root.groupId === "" && root.hasGroups

@@ -69,8 +69,8 @@ Item {
 
     readonly property real effectiveScale: Math.max(0.75, Math.min(2.0, resolutionScale))
     readonly property int iconSize: Math.round(DesktopLayout.iconSize * effectiveScale)
-    readonly property int cellWidth: Math.round(iconSize + 36 * effectiveScale)
-    readonly property int cellHeight: Math.round(iconSize + (DesktopLayout.compactRows ? 40 : 56) * effectiveScale)
+    readonly property int cellWidth: Math.round(iconSize + (36 + DesktopLayout.extraHorizontalSpacing) * effectiveScale)
+    readonly property int cellHeight: Math.round(iconSize + ((DesktopLayout.compactRows ? 40 : 56) + DesktopLayout.extraVerticalSpacing) * effectiveScale)
     readonly property int cols: Math.max(1, Math.floor(gridItem.areaWidth / cellWidth))
     readonly property int rows: Math.max(1, Math.floor(gridItem.areaHeight / cellHeight))
     readonly property bool isPrimaryScreen: DesktopLayout.preferredScreen !== "" && Screens.screens.some(s => s.name === DesktopLayout.preferredScreen)
@@ -78,6 +78,8 @@ Item {
         : Screens.screens.length > 0 && Screens.screens[0].name === screenData.name
     readonly property bool gridReady: gridItem.areaWidth > 0 && gridItem.areaHeight > 0
     readonly property bool folderReady: folderModel.status === FolderListModel.Ready
+    readonly property var screenFences: Object.keys(DesktopLayout.fences).filter(id => fenceBelongsToThisScreen(DesktopLayout.fences[id])).map(id => Object.assign({ id }, DesktopLayout.fences[id]))
+    property var fencePreviews: ({})
 
     // File name -> FileEntry for everything in ~/Desktop.
     property var files: ({})
@@ -174,6 +176,21 @@ Item {
         if (pos.screen && isPrimaryScreen && !Screens.screens.some(s => s.name === pos.screen))
             return true;
         return false;
+    }
+
+    function fenceBelongsToThisScreen(fence: var): bool {
+        return fence.screen === screenData.name || (!fence.screen && isPrimaryScreen);
+    }
+
+    function fenceGeometry(fence: var): var {
+        const shown = fencePreviews[fence.id] ?? fence;
+        const w = Math.max(Math.min(2, cols), Math.min(cols, shown.w));
+        const h = Math.max(Math.min(2, rows), Math.min(rows, shown.h));
+        return {
+            col: Math.max(0, Math.min(cols - w, shown.col)),
+            row: Math.max(0, Math.min(rows - h, shown.row)),
+            w, h
+        };
     }
 
     function spanOf(key: string): var {
@@ -495,6 +512,7 @@ Item {
     function refit(): void {
         if (!DesktopLayout.loaded || !gridReady)
             return;
+        refitFences();
         const current = contextPositionsTopLevel();
         const next = DesktopLayout.autoArrange ? arranged(current, []) : Engine.fitIntoGrid(current, cols, rows, spans);
         for (const k in next) {
@@ -503,6 +521,28 @@ Item {
         }
         if (!samePositions(next, current))
             DesktopLayout.setPositions(Object.assign({}, DesktopLayout.positions, next));
+    }
+
+    function refitFences(): void {
+        const fences = Object.assign({}, DesktopLayout.fences);
+        let changed = false;
+        for (const id in fences) {
+            const fence = fences[id];
+            if (!fenceBelongsToThisScreen(fence))
+                continue;
+            const minW = Math.min(2, cols);
+            const minH = Math.min(2, rows);
+            const w = Math.max(minW, Math.min(cols, fence.w));
+            const h = Math.max(minH, Math.min(rows, fence.h));
+            const col = Math.max(0, Math.min(cols - w, fence.col));
+            const row = Math.max(0, Math.min(rows - h, fence.row));
+            if (col !== fence.col || row !== fence.row || w !== fence.w || h !== fence.h) {
+                fences[id] = Object.assign({}, fence, { col, row, w, h });
+                changed = true;
+            }
+        }
+        if (changed)
+            DesktopLayout.setFences(fences);
     }
 
     function contextPositionsTopLevel(): var {
@@ -726,6 +766,154 @@ Item {
             if (!isGroupKey(key) && entryOf(key)?.fileIsDir !== false)
                 return false;
         return true;
+    }
+
+    function fenceable(keys: var): bool {
+        return openGroupId === "" && gridReady && cols >= 2 && rows >= 2
+            && keys.some(key => !isWidgetKey(key) && (isGroupKey(key) || !!entryOf(key)) && !!DesktopLayout.positions[key] && belongsToThisScreen(DesktopLayout.positions[key]));
+    }
+
+    function createFence(keys: var): void {
+        if (!fenceable(keys))
+            return;
+        const included = keys.filter(key => !isWidgetKey(key) && (isGroupKey(key) || !!entryOf(key)) && !!DesktopLayout.positions[key] && belongsToThisScreen(DesktopLayout.positions[key]));
+        let left = cols;
+        let top = rows;
+        let right = 0;
+        let bottom = 0;
+        for (const key of included) {
+            const pos = DesktopLayout.positions[key];
+            const span = spanOf(key);
+            left = Math.min(left, pos.col);
+            top = Math.min(top, pos.row);
+            right = Math.max(right, pos.col + span.w);
+            bottom = Math.max(bottom, pos.row + span.h);
+        }
+        const col = Math.max(0, Math.min(cols - 2, left - 1));
+        const row = Math.max(0, Math.min(rows - 2, top - 1));
+        const w = Math.max(2, Math.min(cols - col, right + 1 - col));
+        const h = Math.max(2, Math.min(rows - row, bottom + 1 - row));
+        if (fenceOverlapsWidgets(col, row, w, h, contextPositionsTopLevel()))
+            return;
+        const id = DesktopLayout.newGroupId();
+        const fences = Object.assign({}, DesktopLayout.fences);
+        fences[id] = { name: qsTr("New Area"), col, row, w, h, screen: screenData.name };
+        DesktopLayout.setFences(fences);
+        WidgetEditor.setActive(true);
+    }
+
+    function renameFence(id: string, name: string): void {
+        const fence = DesktopLayout.fences[id];
+        const trimmed = name.trim();
+        if (!fence || trimmed.length === 0 || trimmed === fence.name)
+            return;
+        const fences = Object.assign({}, DesktopLayout.fences);
+        fences[id] = Object.assign({}, fence, { name: trimmed });
+        DesktopLayout.setFences(fences);
+    }
+
+    function removeFence(id: string): void {
+        if (!DesktopLayout.fences[id])
+            return;
+        const fences = Object.assign({}, DesktopLayout.fences);
+        delete fences[id];
+        DesktopLayout.setFences(fences);
+        clearFencePreview(id);
+    }
+
+    function fenceOverlapsWidgets(col: int, row: int, width: int, height: int, positions: var): bool {
+        for (const key of Object.keys(positions)) {
+            if (!isWidgetKey(key) || !positions[key])
+                continue;
+            if (Engine.rectsOverlap({ col, row }, { w: width, h: height }, positions[key], spanOf(key)))
+                return true;
+        }
+        return false;
+    }
+
+    function setFencePreview(id: string, preview: var): void {
+        const previous = fencePreviews[id];
+        if (previous && previous.col === preview.col && previous.row === preview.row && previous.w === preview.w && previous.h === preview.h)
+            return;
+        fencePreviews = Object.assign({}, fencePreviews, { [id]: preview });
+    }
+
+    function clearFencePreview(id: string): void {
+        if (!(id in fencePreviews))
+            return;
+        const previews = Object.assign({}, fencePreviews);
+        delete previews[id];
+        fencePreviews = previews;
+    }
+
+    function resizeFence(id: string, width: int, height: int): void {
+        const fence = DesktopLayout.fences[id];
+        if (!fence || !fenceBelongsToThisScreen(fence))
+            return;
+        const current = fenceGeometry(fence);
+        const minW = Math.min(2, cols);
+        const minH = Math.min(2, rows);
+        const w = Math.max(minW, Math.min(cols, width));
+        const h = Math.max(minH, Math.min(rows, height));
+        const col = Math.max(0, Math.min(cols - w, current.col));
+        const row = Math.max(0, Math.min(rows - h, current.row));
+        if (fenceOverlapsWidgets(col, row, w, h, contextPositionsTopLevel()))
+            return;
+        if (w === current.w && h === current.h && col === current.col && row === current.row)
+            return;
+        const fences = Object.assign({}, DesktopLayout.fences);
+        fences[id] = Object.assign({}, fence, { col, row, w, h });
+        DesktopLayout.setFences(fences);
+    }
+
+    function moveFence(id: string, targetCol: int, targetRow: int): void {
+        const fence = DesktopLayout.fences[id];
+        if (!fence || !fenceBelongsToThisScreen(fence))
+            return;
+        const currentFence = fenceGeometry(fence);
+        const col = Math.max(0, Math.min(cols - currentFence.w, targetCol));
+        const row = Math.max(0, Math.min(rows - currentFence.h, targetRow));
+        const dc = col - currentFence.col;
+        const dr = row - currentFence.row;
+        if (dc === 0 && dr === 0)
+            return;
+
+        const current = contextPositionsTopLevel();
+        if (fenceOverlapsWidgets(col, row, currentFence.w, currentFence.h, current))
+            return;
+        const members = Object.keys(current).filter(key => {
+            if (isWidgetKey(key))
+                return false;
+            const pos = current[key];
+            const span = spanOf(key);
+            return pos.col >= currentFence.col && pos.row >= currentFence.row && pos.col + span.w <= currentFence.col + currentFence.w && pos.row + span.h <= currentFence.row + currentFence.h;
+        });
+        let moved = current;
+        if (members.length > 0) {
+            // Areas carry files and folders, while every widget keeps its place.
+            // planMove can displace neighbours, so reject a blocked destination
+            // before planning and a full grid before committing either write.
+            const widgets = Object.keys(current).filter(isWidgetKey);
+            for (const key of members) {
+                const target = { col: current[key].col + dc, row: current[key].row + dr };
+                if (widgets.some(widget => Engine.rectsOverlap(target, spanOf(key), current[widget], spanOf(widget))))
+                    return;
+            }
+            const anchor = members[0];
+            moved = Engine.planMove(current, members, anchor, {
+                col: current[anchor].col + dc,
+                row: current[anchor].row + dr
+            }, cols, rows, spans, widgets);
+            if (members.some(key => moved[key].col - current[key].col !== dc || moved[key].row - current[key].row !== dr))
+                return;
+            if (Engine.overflowCount(moved, cols, rows, spans) > Engine.overflowCount(current, cols, rows, spans))
+                return;
+        }
+        if (members.length > 0)
+            DesktopLayout.setPositions(Object.assign({}, DesktopLayout.positions, moved));
+        const fences = Object.assign({}, DesktopLayout.fences);
+        fences[id] = Object.assign({}, fence, { col, row, w: currentFence.w, h: currentFence.h });
+        DesktopLayout.setFences(fences);
     }
 
     // Merges the given top-level keys into one group placed at `cell`.
@@ -2098,6 +2286,30 @@ wl-paste --no-newline --type text/uri-list`]
                         color: Qt.alpha(Colours.palette.m3outline, 0.12)
                     }
                 }
+            }
+        }
+
+        Repeater {
+            model: root.screenFences
+
+            StyledRect {
+                required property var modelData
+
+                readonly property var geometry: root.fenceGeometry(modelData)
+
+                x: geometry.col * root.cellWidth
+                y: geometry.row * root.cellHeight
+                width: geometry.w * root.cellWidth
+                height: geometry.h * root.cellHeight
+                z: -1
+                visible: root.iconsEnabled
+                radius: Tokens.rounding.large
+                color: Qt.alpha(Colours.palette.m3surfaceContainerLow, 0.22)
+
+                Behavior on x { Anim {} }
+                Behavior on y { Anim {} }
+                Behavior on width { Anim {} }
+                Behavior on height { Anim {} }
             }
         }
 
