@@ -61,7 +61,13 @@ Item {
     Timer {
         running: root.keepAlive && !root.shouldBeActive && !root.visible
         interval: 30000
-        onTriggered: root.keepAlive = false
+        onTriggered: {
+            root.keepAlive = false;
+            Qt.callLater(() => {
+                gc();
+                CUtils.trimMemory();
+            });
+        }
     }
 
     Behavior on offsetScale {

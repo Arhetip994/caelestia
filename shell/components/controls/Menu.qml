@@ -105,9 +105,11 @@ MouseArea {
     }
 
     function updateFlipY(): void {
-        const flipped = measureFlipY();
-        if (flipped !== flippedY)
-            flippedY = flipped;
+        if (!root || !attachTo || !parent)
+            return;
+        const flipped = root.measureFlipY();
+        if (flipped !== root.flippedY)
+            root.flippedY = flipped;
     }
 
     function openSubmenu(row: Item, entries: var): void {

@@ -44,6 +44,7 @@ public:
     Q_INVOKABLE static void setCursorPos(int x, int y);
 
     Q_INVOKABLE static QString enumToString(const QVariant& value);
+    Q_INVOKABLE static void trimMemory();
 
     Q_INVOKABLE bool isKeyPressed(int key) const;
     Q_INVOKABLE bool isAltPressed() const;

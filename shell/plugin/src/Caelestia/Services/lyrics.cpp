@@ -383,8 +383,13 @@ void Lyrics::cancelInFlight() {
     for (auto it = procs.begin(); it != procs.end(); ++it) {
         for (auto& ptr : it.value()) {
             if (auto* proc = ptr.data()) {
-                proc->kill();
-                proc->deleteLater();
+                proc->disconnect(this);
+                QObject::connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
+                if (proc->state() != QProcess::NotRunning) {
+                    proc->kill();
+                } else {
+                    proc->deleteLater();
+                }
             }
         }
     }

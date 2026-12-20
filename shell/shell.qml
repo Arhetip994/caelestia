@@ -146,7 +146,7 @@ ShellRoot {
     }
 
     Services.StartupTasks {}
-    WhatsNew.WhatsNewWindow {}
+    WhatsNew.WhatsNewLauncher {}
 
     Process {
         id: bbdxCheckProcess

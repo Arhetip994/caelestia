@@ -63,7 +63,6 @@ std::unique_ptr<WindowScreencastStream> WindowScreencastGlobal::createWindowStre
         return nullptr;
     }
 
-    qDebug() << "WindowScreencastGlobal: requesting window stream for uuid" << uuid;
     auto stream = std::make_unique<WindowScreencastStream>();
     stream->init(stream_window(uuid, pointer_hidden));
     return stream;
@@ -105,7 +104,6 @@ void WindowScreencastRequest::setUuid(const QString& uuid) {
     Q_EMIT uuidChanged();
 
     if (!m_uuid.isEmpty()) {
-        qDebug() << "WindowScreencastRequest: uuid set to" << m_uuid;
         setStream(WindowScreencastGlobal::instance()->createWindowStream(m_uuid));
     }
 }
@@ -123,11 +121,9 @@ void WindowScreencastRequest::setStream(std::unique_ptr<WindowScreencastStream> 
         m_stream = std::move(stream);
 
         connect(m_stream.get(), &WindowScreencastStream::created, this, [this](quint32 nodeId) {
-            qDebug() << "WindowScreencastRequest: created, nodeId =" << nodeId << "for uuid" << m_uuid;
             setNodeId(nodeId);
         });
         connect(m_stream.get(), &WindowScreencastStream::closed, this, [this]() {
-            qDebug() << "WindowScreencastRequest: stream closed for uuid" << m_uuid;
             setNodeId(0);
             setObjectSerial(0);
         });
@@ -135,7 +131,6 @@ void WindowScreencastRequest::setStream(std::unique_ptr<WindowScreencastStream> 
             qWarning() << "WindowScreencastRequest: error creating screencast for uuid" << m_uuid << ":" << error;
         });
         connect(m_stream.get(), &WindowScreencastStream::objectSerialArrived, this, [this](quint64 serial) {
-            qDebug() << "WindowScreencastRequest: objectSerial arrived =" << serial << "for uuid" << m_uuid;
             setObjectSerial(serial);
         });
     } else {
