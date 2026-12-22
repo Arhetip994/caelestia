@@ -23491,5 +23491,10 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
     <message><source>Lock</source><translation>Блокировка</translation></message>
     <message><source>Lock screen</source><translation>Заблокировать</translation></message>
     <message><source>Cancel</source><translation>Отмена</translation></message>
+    <message><source>Back</source><translation>Назад</translation></message>
+    <message><source>%1 items</source><translation>Пунктов: %1</translation></message>
+    <message><source>Start recording</source><translation>Начать запись</translation></message>
+    <message><source>Stop recording</source><translation>Остановить запись</translation></message>
+    <message><source>10 min</source><translation>10 мин</translation></message>
 </context>
 </TS>
