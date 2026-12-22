@@ -5,6 +5,7 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.modules.companion
 
 Item {
     id: root
@@ -22,7 +23,7 @@ Item {
     // or one of the shell's file dialogs is open (clicking into a dialog can close
     // the sidebar, and unloading it would destroy the dialog's owner with it).
     readonly property bool keepLoaded: (aiLoader.item?.busy ?? false) || Visibilities.openDialogs > 0
-    readonly property bool aiEnabled: GlobalConfig.ai.enableAiAssistant && (GlobalConfig.ai.enableOllama || GlobalConfig.ai.enableClaudeCode || GlobalConfig.ai.enableClaude || GlobalConfig.ai.enableOpenai || GlobalConfig.ai.enableGemini || GlobalConfig.ai.enableOpenrouter || GlobalConfig.ai.enableOpencode || GlobalConfig.ai.enableOpencodeGo || GlobalConfig.ai.enableCheaperInference)
+    readonly property bool aiEnabled: CompanionStore.enabled || CompanionStore.aiReady
 
     function checkAiTab(): void {
         if (!root.aiEnabled && root.activeTab === "ai") {
@@ -114,7 +115,7 @@ Item {
                                     { id: "notifications", label: qsTr("Notifications"), icon: "notifications" }
                                 ];
                                 if (root.aiEnabled) {
-                                    tabs.push({ id: "ai", label: qsTr("AI Assistant"), icon: "smart_toy" });
+                                    tabs.push({ id: "ai", label: qsTr("Компаньон"), icon: "auto_awesome" });
                                 }
                                 if (GlobalConfig.ai.showNews) {
                                     tabs.push({ id: "news", label: qsTr("News"), icon: "newspaper" });
@@ -271,7 +272,7 @@ Item {
                         opacity: root.activeTab === "ai" ? 1 : 0
                         visible: opacity > 0
                         active: hasBeenActive || root.activeTab === "ai"
-                        sourceComponent: AiAssistant {
+                        sourceComponent: CompanionChatPanel {
                             anchors.fill: parent
                         }
                         onActiveChanged: if (active) hasBeenActive = true

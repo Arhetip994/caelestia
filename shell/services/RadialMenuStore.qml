@@ -26,6 +26,7 @@ Singleton {
                 type: "submenu",
                 items: [
                     { id: "screenshot", label: "Скриншот", icon: "screenshot_region", type: "action", action: "screenshot", sub: "Область экрана" },
+                    { id: "qr", label: "Скан QR", icon: "qr_code_scanner", type: "action", action: "qr", sub: "QR-код с экрана" },
                     { id: "ocr", label: "OCR текст", icon: "document_scanner", type: "action", action: "ocr", sub: "Распознать текст" },
                     { id: "lens", label: "Поиск Lens", icon: "image_search", type: "action", action: "search", sub: "Поиск по области" },
                     { id: "record", label: "Запись видео", icon: "screen_record", type: "action", action: "record", sub: "Старт / Стоп" },

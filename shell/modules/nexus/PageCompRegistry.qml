@@ -528,12 +528,12 @@ QtObject {
 
             Page {
                 key: "ai"
-                label: qsTr("AI Assistant")
-                icon: "smart_toy"
-                section: qsTr("AI")
-                status: qsTr("Models, providers, and parameters")
-                description: qsTr("Ollama local models, Claude accounts, and API provider configurations")
-                keywords: ["claude", "ai", "llm", "cli", "assistant", "accounts", "providers", "ollama", "openai"]
+                label: qsTr("Компаньон и ИИ")
+                icon: "auto_awesome"
+                section: qsTr("ИИ")
+                status: qsTr("Облик питомца, провайдер и API-ключ")
+                description: qsTr("Электронный компаньон на рабочем столе (Gemini / Antigravity / Котик / Сфера) и подключение ИИ")
+                keywords: ["claude", "ai", "llm", "companion", "pet", "gemini", "antigravity", "assistant", "ollama", "openai", "компаньон", "питомец"]
                 component: Qt.resolvedUrl("pages/AiSettingsPage.qml").toString()
             }
         },

@@ -50,6 +50,8 @@ Scope {
             const act = node.action || "";
             if (act === "screenshot") {
                 root.regionSelector?.screenshot();
+            } else if (act === "qr") {
+                root.regionSelector?.qr();
             } else if (act === "ocr") {
                 root.regionSelector?.ocr();
             } else if (act === "search") {

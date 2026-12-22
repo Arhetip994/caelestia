@@ -18,6 +18,7 @@ Singleton {
         Edit,
         Search,
         CharRecognition,
+        QrScan,
         Record,
         RecordWithSound
     }
@@ -113,6 +114,22 @@ Singleton {
                     `printf "%s" "$TEXT" | wl-copy; ` +
                     `notify-send "Text Recognized" "$TEXT" -a "Screenshot" || true; ` +
                     `rm -f "$TMPF"; ${cleanup}`
+
+            case ScreenshotAction.SnipAction.QrScan:
+                return `set -euo pipefail; TMPF=$(mktemp /tmp/qs-qr-XXXXXX.png); TMPF2=$(mktemp /tmp/qs-qr2-XXXXXX.png); ` +
+                    `${cropBase} "$TMPF"; ` +
+                    `QR_TEXT=$(zbarimg --raw -q "$TMPF" 2>/dev/null | head -n 1 || true); ` +
+                    `if [ -z "$QR_TEXT" ]; then ` +
+                        `magick "$TMPF" -colorspace gray -resize 250% -contrast-stretch 2%x2% "$TMPF2" 2>/dev/null || true; ` +
+                        `QR_TEXT=$(zbarimg --raw -q "$TMPF2" 2>/dev/null | head -n 1 || true); ` +
+                    `fi; ` +
+                    `rm -f "$TMPF" "$TMPF2"; ${cleanup}; ` +
+                    `if [ -n "$QR_TEXT" ]; then ` +
+                        `printf "%s" "$QR_TEXT" | wl-copy; ` +
+                        `qs -c caelestia ipc call island showQr "$QR_TEXT" >/dev/null 2>&1 || notify-send "QR-код распознан" "$QR_TEXT" -a "QR Scanner" || true; ` +
+                    `else ` +
+                        `qs -c caelestia ipc call island showQr "__NOT_FOUND__" >/dev/null 2>&1 || notify-send "QR-код не найден" "Попробуйте выделить область точнее" -a "QR Scanner" || true; ` +
+                    `fi`
 
             case ScreenshotAction.SnipAction.Record:
                 return `spectacle -R r`

@@ -29,6 +29,7 @@ import "modules"
 import "modules/drawers"
 import "modules/background"
 import "modules/island"
+import "modules/companion"
 import "modules/radial"
 import "modules/screenshot/regionSelector"
 import "modules/overview"
@@ -81,7 +82,12 @@ ShellRoot {
     EditModeOverlay {}
 
     Drawers {}
-    DynamicIsland {}
+    DynamicIsland {
+        regionSelector: root.regionSelector
+    }
+    CompanionPet {
+        regionSelector: root.regionSelector
+    }
     RadialMenu {
         regionSelector: root.regionSelector
     }
@@ -97,6 +103,10 @@ ShellRoot {
 
         function ocr(): void {
             regionSelector.ocr();
+        }
+
+        function qr(): void {
+            regionSelector.qr();
         }
 
         function record(): void {

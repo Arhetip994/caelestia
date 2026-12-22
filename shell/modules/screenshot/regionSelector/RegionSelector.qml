@@ -66,6 +66,12 @@ Scope {
         root.screenshotActive = true
     }
 
+    function qr() {
+        root.action = ScreenshotAction.SnipAction.QrScan
+        root.selectionMode = RegionSelection.SelectionMode.RectCorners
+        root.screenshotActive = true
+    }
+
     function record() {
         root.action = ScreenshotAction.SnipAction.Record
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
@@ -94,6 +100,11 @@ Scope {
         name: "regionOcr"
         description: qsTr("Recognizes text in the selected region")
         onPressed: root.ocr()
+    }
+    CustomShortcut {
+        name: "regionQr"
+        description: qsTr("Scans a QR code in the selected region")
+        onPressed: root.qr()
     }
     CustomShortcut {
         name: "regionRecord"

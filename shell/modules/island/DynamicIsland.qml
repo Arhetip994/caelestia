@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Caelestia.Config
@@ -19,7 +20,24 @@ import qs.modules.nexus
 Scope {
     id: root
 
+    property var regionSelector: null
     property real secondaryDimLevel: 0.0
+
+    IpcHandler {
+        target: "island"
+
+        function showQr(text: string): void {
+            const winItem = islandLoader.item;
+            if (!winItem) {
+                if (text && text !== "__NOT_FOUND__")
+                    Quickshell.execDetached(["notify-send", "QR-код распознан", text, "-a", "QR Scanner"]);
+                else
+                    Quickshell.execDetached(["notify-send", "QR-код не найден", "Попробуйте выделить область точнее", "-a", "QR Scanner"]);
+                return;
+            }
+            winItem.presentQrResult(text);
+        }
+    }
 
     readonly property var cfg: GlobalConfig.island
     readonly property ShellScreen targetScreen: {
@@ -81,7 +99,7 @@ Scope {
                     rescaleSize: 48
                 }
 
-                property string panelMode: "pill" // "pill" | "player" | "menu" | "timer" | "mixer" | "shelf" | "weather" | "notif"
+                property string panelMode: "pill" // "pill" | "player" | "menu" | "timer" | "mixer" | "shelf" | "weather" | "notif" | "qr"
                 property bool hovered: false
                 property bool dragHover: false
                 property bool tempHidden: false
@@ -93,6 +111,78 @@ Scope {
                 property var shelfItems: []
                 property string lastSeenNotifId: ""
                 property var activeNotif: null
+                property var activeQr: null
+
+                function parseQrPayload(rawText: string): var {
+                    const txt = (rawText || "").trim();
+                    if (!txt || txt === "__NOT_FOUND__") {
+                        return {
+                            found: false,
+                            kind: "empty",
+                            badge: qsTr("QR Scanner"),
+                            title: qsTr("QR-код не найден"),
+                            subtitle: qsTr("Выделите область с QR-кодом чётче"),
+                            raw: "",
+                            copyValue: "",
+                            openUrl: ""
+                        };
+                    }
+                    if (/^https?:\/\/\S+/i.test(txt)) {
+                        return {
+                            found: true,
+                            kind: "url",
+                            badge: qsTr("QR · Ссылка"),
+                            title: txt,
+                            subtitle: qsTr("Скопировано в буфер обмена"),
+                            raw: txt,
+                            copyValue: txt,
+                            openUrl: txt
+                        };
+                    }
+                    if (txt.toUpperCase().startsWith("WIFI:")) {
+                        const ssidMatch = txt.match(/(?:^|;)S:([^;]*)/i);
+                        const passMatch = txt.match(/(?:^|;)P:([^;]*)/i);
+                        const ssid = ssidMatch ? ssidMatch[1] : qsTr("Wi-Fi сеть");
+                        const pass = passMatch ? passMatch[1] : "";
+                        return {
+                            found: true,
+                            kind: "wifi",
+                            badge: qsTr("QR · Wi-Fi"),
+                            title: ssid,
+                            subtitle: pass ? (qsTr("Пароль: ") + pass) : qsTr("Открытая сеть"),
+                            raw: txt,
+                            copyValue: pass || ssid,
+                            openUrl: ""
+                        };
+                    }
+                    return {
+                        found: true,
+                        kind: "text",
+                        badge: qsTr("QR · Текст"),
+                        title: txt,
+                        subtitle: qsTr("Скопировано в буфер обмена"),
+                        raw: txt,
+                        copyValue: txt,
+                        openUrl: ""
+                    };
+                }
+
+                function presentQrResult(rawText: string): void {
+                    win.tempHidden = false;
+                    win.activeQr = win.parseQrPayload(rawText);
+                    win.panelMode = "qr";
+                    qrDismissTimer.restart();
+                }
+
+                Timer {
+                    id: qrDismissTimer
+                    interval: 9000
+                    repeat: false
+                    onTriggered: {
+                        if (win.panelMode === "qr" && !win.hovered)
+                            win.panelMode = "pill";
+                    }
+                }
 
                 ServiceRef {
                     service: win.visible ? NetworkUsage : null
@@ -318,6 +408,14 @@ Scope {
                         autoCollapseTimer.stop();
                         return;
                     }
+                    if (win.panelMode === "qr") {
+                        if (win.hovered)
+                            qrDismissTimer.stop();
+                        else
+                            qrDismissTimer.restart();
+                        autoCollapseTimer.stop();
+                        return;
+                    }
                     if (root.cfg.autoCollapseSeconds > 0 && win.panelMode !== "pill" && !win.hovered && !win.lyricsManualScroll)
                         autoCollapseTimer.restart();
                     else
@@ -366,6 +464,8 @@ Scope {
                             return Math.round(440 * win.uiScale);
                         if (win.panelMode === "notif")
                             return Math.round(396 * win.uiScale);
+                        if (win.panelMode === "qr")
+                            return Math.round(420 * win.uiScale);
                         if (win.panelMode === "mixer")
                             return Math.round(360 * win.uiScale);
                         if (win.panelMode === "shelf")
@@ -390,6 +490,8 @@ Scope {
                         }
                         if (win.panelMode === "notif")
                             return Math.round(112 * win.uiScale);
+                        if (win.panelMode === "qr")
+                            return Math.round(138 * win.uiScale);
                         if (win.panelMode === "mixer")
                             return Math.round(Math.min(370, (Audio.sinks.length > 1 ? 186 : 150) + Math.max(1, Audio.appStreams.length) * 50) * win.uiScale);
                         if (win.panelMode === "shelf")
@@ -1804,6 +1906,238 @@ Scope {
                                 onClicked: {
                                     notifDismissTimer.stop();
                                     win.panelMode = "pill";
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------------------------------------------------------
+                    // MODE 8: QR SCANNER RESULT CARD
+                    // ---------------------------------------------------------
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Math.round(16 * win.uiScale)
+                        anchors.rightMargin: Math.round(14 * win.uiScale)
+                        anchors.topMargin: Math.round(12 * win.uiScale)
+                        anchors.bottomMargin: Math.round(12 * win.uiScale)
+                        spacing: Math.round(10 * win.uiScale)
+                        opacity: win.panelMode === "qr" ? 1 : 0
+                        visible: opacity > 0.01
+
+                        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Math.round(12 * win.uiScale)
+
+                            Rectangle {
+                                Layout.preferredWidth: Math.round(42 * win.uiScale)
+                                Layout.preferredHeight: Layout.preferredWidth
+                                radius: Math.round(14 * win.uiScale)
+                                color: (win.activeQr && win.activeQr.found)
+                                    ? Qt.alpha(win.accentColor, 0.20)
+                                    : Qt.rgba(1.0, 0.62, 0.04, 0.22)
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    text: {
+                                        if (!win.activeQr || !win.activeQr.found)
+                                            return "qr_code_2";
+                                        if (win.activeQr.kind === "url")
+                                            return "link";
+                                        if (win.activeQr.kind === "wifi")
+                                            return "wifi";
+                                        return "qr_code_scanner";
+                                    }
+                                    color: (win.activeQr && win.activeQr.found) ? win.accentColor : "#ff9f0a"
+                                    fontStyle: Tokens.font.icon.medium
+                                    fontScale: win.uiScale
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: win.activeQr ? win.activeQr.badge.toUpperCase() : "QR"
+                                    color: (win.activeQr && win.activeQr.found) ? win.accentColor : "#ff9f0a"
+                                    font.pixelSize: Math.round(10 * win.uiScale)
+                                    font.weight: Font.Bold
+                                    font.letterSpacing: 1.0
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: win.activeQr ? win.activeQr.title : ""
+                                    color: "#ffffff"
+                                    font.pixelSize: Math.round(13.5 * win.uiScale)
+                                    font.weight: Font.Bold
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: win.activeQr ? win.activeQr.subtitle : ""
+                                    color: Qt.rgba(1, 1, 1, 0.66)
+                                    font.pixelSize: Math.round(11 * win.uiScale)
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: Math.round(28 * win.uiScale)
+                                Layout.preferredHeight: Layout.preferredWidth
+                                Layout.alignment: Qt.AlignTop
+                                radius: Layout.preferredWidth / 2
+                                color: qrCloseMa.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    text: "close"
+                                    color: Qt.rgba(1, 1, 1, 0.72)
+                                    fontStyle: Tokens.font.icon.small
+                                    fontScale: 0.85 * win.uiScale
+                                }
+
+                                MouseArea {
+                                    id: qrCloseMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        qrDismissTimer.stop();
+                                        win.panelMode = "pill";
+                                    }
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Math.round(8 * win.uiScale)
+
+                            // Open URL button (only when QR contains a link)
+                            Rectangle {
+                                visible: Boolean(win.activeQr && win.activeQr.openUrl)
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Math.round(32 * win.uiScale)
+                                radius: Math.round(12 * win.uiScale)
+                                color: qrOpenMa.containsMouse ? Qt.lighter(win.accentColor, 1.1) : win.accentColor
+
+                                RowLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    MaterialIcon {
+                                        text: "open_in_new"
+                                        color: "#0b0d12"
+                                        fontStyle: Tokens.font.icon.small
+                                        fontScale: 0.85 * win.uiScale
+                                    }
+
+                                    StyledText {
+                                        text: qsTr("Открыть")
+                                        color: "#0b0d12"
+                                        font.pixelSize: Math.round(12 * win.uiScale)
+                                        font.weight: Font.Bold
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: qrOpenMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (win.activeQr?.openUrl)
+                                            Quickshell.execDetached(["xdg-open", win.activeQr.openUrl]);
+                                        qrDismissTimer.stop();
+                                        win.panelMode = "pill";
+                                    }
+                                }
+                            }
+
+                            // Copy button (when found)
+                            Rectangle {
+                                visible: Boolean(win.activeQr && win.activeQr.found && win.activeQr.copyValue)
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Math.round(32 * win.uiScale)
+                                radius: Math.round(12 * win.uiScale)
+                                color: qrCopyMa.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.10)
+
+                                RowLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    MaterialIcon {
+                                        text: "content_copy"
+                                        color: "#ffffff"
+                                        fontStyle: Tokens.font.icon.small
+                                        fontScale: 0.85 * win.uiScale
+                                    }
+
+                                    StyledText {
+                                        text: (win.activeQr && win.activeQr.kind === "wifi") ? qsTr("Копировать пароль") : qsTr("Копировать")
+                                        color: "#ffffff"
+                                        font.pixelSize: Math.round(12 * win.uiScale)
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: qrCopyMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (win.activeQr?.copyValue)
+                                            Quickshell.execDetached(["wl-copy", win.activeQr.copyValue]);
+                                        qrDismissTimer.stop();
+                                        win.panelMode = "pill";
+                                    }
+                                }
+                            }
+
+                            // Retry scan button
+                            Rectangle {
+                                Layout.fillWidth: !(win.activeQr && win.activeQr.found)
+                                Layout.preferredWidth: Math.round(92 * win.uiScale)
+                                Layout.preferredHeight: Math.round(32 * win.uiScale)
+                                radius: Math.round(12 * win.uiScale)
+                                color: qrRetryMa.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.10)
+
+                                RowLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 5
+
+                                    MaterialIcon {
+                                        text: "qr_code_scanner"
+                                        color: "#ffffff"
+                                        fontStyle: Tokens.font.icon.small
+                                        fontScale: 0.85 * win.uiScale
+                                    }
+
+                                    StyledText {
+                                        text: qsTr("Ещё раз")
+                                        color: "#ffffff"
+                                        font.pixelSize: Math.round(12 * win.uiScale)
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: qrRetryMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        qrDismissTimer.stop();
+                                        win.panelMode = "pill";
+                                        root.regionSelector?.qr();
+                                    }
                                 }
                             }
                         }
