@@ -58,6 +58,9 @@ Scope {
                 readonly property bool hasShelf: shelfItems.length > 0
                 readonly property bool isDimmed: root.secondaryDimLevel > 0.01
                 readonly property real downloadBps: NetworkUsage.downloadSpeed ?? 0
+                readonly property real downloadShowThreshold: 5 * 1024 * 1024 // 5 MB/s
+                readonly property real downloadHideThreshold: 2.5 * 1024 * 1024 // 2.5 MB/s
+                property int downloadHighTicks: 0
                 property bool downloadActive: false
                 readonly property bool showSideBubble: panelMode === "pill" && (hasTimer || isRecording || hasShelf || downloadActive || isDimmed)
 
@@ -96,20 +99,27 @@ Scope {
                 }
 
                 onDownloadBpsChanged: {
-                    if (downloadBps >= 2 * 1024 * 1024) {
+                    if (downloadBps >= downloadShowThreshold) {
                         downloadHoldTimer.stop();
-                        downloadActive = true;
-                    } else if (downloadActive) {
-                        downloadHoldTimer.restart();
+                        downloadHighTicks++;
+                        if (downloadHighTicks >= 2)
+                            downloadActive = true;
+                    } else if (downloadBps >= downloadHideThreshold && downloadActive) {
+                        // Still actively downloading above hysteresis floor
+                        downloadHoldTimer.stop();
+                    } else {
+                        downloadHighTicks = 0;
+                        if (downloadActive && !downloadHoldTimer.running)
+                            downloadHoldTimer.start();
                     }
                 }
 
                 Timer {
                     id: downloadHoldTimer
-                    interval: 2500
+                    interval: 3000
                     repeat: false
                     onTriggered: {
-                        if (win.downloadBps < 2 * 1024 * 1024)
+                        if (win.downloadBps < win.downloadHideThreshold)
                             win.downloadActive = false;
                     }
                 }
