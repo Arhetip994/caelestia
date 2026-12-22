@@ -23423,4 +23423,34 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
     <message><source>Weather</source><translation>Погода</translation></message>
     <message><source>Feels %1</source><translation>Ощущается %1</translation></message>
 </context>
+<context>
+    <name>DisplayPage</name>
+    <message><source>Logo / launcher</source><translation>Логотип / лаунчер</translation></message>
+    <message><source>Workspaces</source><translation>Рабочие столы</translation></message>
+    <message><source>Greeting</source><translation>Приветствие</translation></message>
+    <message><source>Open windows / dock</source><translation>Окна / док</translation></message>
+    <message><source>System tray</source><translation>Системный трей</translation></message>
+    <message><source>Media player</source><translation>Медиаплеер</translation></message>
+    <message><source>Weather</source><translation>Погода</translation></message>
+    <message><source>Clock</source><translation>Часы</translation></message>
+    <message><source>Status icons</source><translation>Значки статуса</translation></message>
+    <message><source>Power button</source><translation>Кнопка питания</translation></message>
+    <message><source>Notes</source><translation>Заметки</translation></message>
+    <message><source>Resource monitor</source><translation>Монитор ресурсов</translation></message>
+    <message><source>Use global layout</source><translation>Использовать глобальный набор</translation></message>
+    <message><source>Minimal (Workspaces, Windows, Clock)</source><translation>Минимальный (Столы, Окна, Часы)</translation></message>
+    <message><source>Compact (Workspaces, Windows, Clock, Power)</source><translation>Компактный (Столы, Окна, Часы, Питание)</translation></message>
+    <message><source>Clock &amp; Windows only</source><translation>Только часы и окна</translation></message>
+    <message><source>Floating islands style</source><translation>Режим островков (Islands)</translation></message>
+    <message><source>Separate taskbar pills with gaps on this monitor</source><translation>Раздельные пилюли таскбара с отступами на этом мониторе</translation></message>
+    <message><source>Auto-hide taskbar (dodge windows)</source><translation>Автоскрытие таскбара от окон</translation></message>
+    <message><source>Hide the bar when windows approach it on this monitor</source><translation>Скрывать панель при приближении окон на этом мониторе</translation></message>
+    <message><source>Taskbar preset for %1</source><translation>Пресет таскбара для %1</translation></message>
+    <message><source>Custom per-monitor module set is active</source><translation>Активен свой набор модулей для этого монитора</translation></message>
+    <message><source>Apply a quick module preset for this monitor without affecting others</source><translation>Применить быстрый пресет модулей только для этого монитора</translation></message>
+    <message><source>Custom</source><translation>Свой набор</translation></message>
+    <message><source>Customize taskbar modules on %1</source><translation>Настроить модули таскбара на %1</translation></message>
+    <message><source>Click to collapse per-monitor module switches</source><translation>Нажмите, чтобы свернуть список модулей</translation></message>
+    <message><source>Show or hide individual bar modules independently on this monitor</source><translation>Включать или скрывать отдельные модули бара независимо для этого монитора</translation></message>
+</context>
 </TS>

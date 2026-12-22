@@ -16,6 +16,29 @@ PageBase {
 
     readonly property bool isSkwd: Wallpapers.hasSkwd && Config.background.wallpaperEngine !== "quickshell"
     property string pendingWallpaperScreen: ""
+    property var expandedBarModules: ({})
+
+    readonly property var barModuleDefs: [
+        { id: "logo", label: qsTr("Logo / launcher") },
+        { id: "workspaces", label: qsTr("Workspaces") },
+        { id: "greeter", label: qsTr("Greeting") },
+        { id: "dock", label: qsTr("Open windows / dock") },
+        { id: "tray", label: qsTr("System tray") },
+        { id: "media", label: qsTr("Media player") },
+        { id: "weather", label: qsTr("Weather") },
+        { id: "clock", label: qsTr("Clock") },
+        { id: "statusIcons", label: qsTr("Status icons") },
+        { id: "power", label: qsTr("Power button") },
+        { id: "notes", label: qsTr("Notes") },
+        { id: "performance", label: qsTr("Resource monitor") }
+    ]
+
+    readonly property list<MenuItem> barPresetItems: [
+        MenuItem { text: qsTr("Use global layout"); value: "global" },
+        MenuItem { text: qsTr("Minimal (Workspaces, Windows, Clock)"); value: "minimal" },
+        MenuItem { text: qsTr("Compact (Workspaces, Windows, Clock, Power)"); value: "compact" },
+        MenuItem { text: qsTr("Clock & Windows only"); value: "clockDock" }
+    ]
 
     property FileDialog screenWallpaperDialog: FileDialog {
         title: qsTr("Wallpaper for %1").arg(root.pendingWallpaperScreen)
@@ -209,12 +232,73 @@ PageBase {
             Quickshell.execDetached(["skwd-helm", "next", "-o", screenName]);
     }
 
+    function isBarModuleEnabled(entries: var, moduleId: string): bool {
+        const list = entries || [];
+        const found = list.find(e => e && e.id === moduleId);
+        return found ? Boolean(found.enabled) : false;
+    }
+
+    function setBarModuleEnabled(screenName: string, moduleId: string, enabled: bool): void {
+        const sc = GlobalConfig.forScreen(screenName);
+        if (!sc)
+            return;
+        const base = (sc.bar.entries && sc.bar.entries.length > 0 ? sc.bar.entries : GlobalConfig.bar.entries) || [];
+        let found = false;
+        const next = base.map(e => {
+            const copy = Object.assign({}, e);
+            if (copy.id === moduleId) {
+                copy.enabled = enabled;
+                found = true;
+            }
+            return copy;
+        });
+        if (!found)
+            next.push({ id: moduleId, enabled: enabled, zone: "right" });
+        sc.bar.entries = next;
+        GlobalConfig.save();
+    }
+
+    function applyBarPreset(screenName: string, presetKey: string): void {
+        const sc = GlobalConfig.forScreen(screenName);
+        if (!sc)
+            return;
+        if (presetKey === "global") {
+            sc.bar.resetOption("entries");
+            GlobalConfig.save();
+            return;
+        }
+        const presetMap = {
+            minimal: ["workspaces", "dock", "clock"],
+            compact: ["workspaces", "dock", "clock", "power"],
+            clockDock: ["dock", "clock"]
+        };
+        const enabledIds = presetMap[presetKey] || [];
+        const base = GlobalConfig.bar.entries || [];
+        const next = base.map(e => {
+            const copy = Object.assign({}, e);
+            if (copy.id && !String(copy.id).startsWith("statusIcon:"))
+                copy.enabled = enabledIds.includes(copy.id);
+            return copy;
+        });
+        sc.bar.entries = next;
+        GlobalConfig.save();
+    }
+
+    function toggleBarModulesExpanded(screenName: string): void {
+        const next = Object.assign({}, root.expandedBarModules);
+        next[screenName] = !next[screenName];
+        root.expandedBarModules = next;
+    }
+
     function resetMonitorOverrides(screenName: string): void {
         const sc = GlobalConfig.forScreen(screenName);
         if (sc) {
             sc.background.resetOption("desktopIconsEnabled");
             sc.bar.resetOption("position");
             sc.bar.resetOption("scale");
+            sc.bar.resetOption("entries");
+            sc.bar.resetOption("islands");
+            sc.bar.resetOption("dodgeWindows");
             sc.dockPanel.resetOption("enabled");
             sc.border.resetOption("thickness");
         }
@@ -404,6 +488,69 @@ PageBase {
                     onMoved: v => {
                         outputSection.screenConfig.bar.scale = Math.round(v * 100) / 100;
                         GlobalConfig.save();
+                    }
+                }
+
+                ToggleRow {
+                    text: qsTr("Floating islands style")
+                    subtext: qsTr("Separate taskbar pills with gaps on this monitor")
+                    enabled: !root.isBarHiddenOn(outputSection.output.name)
+                    reset: ({ node: outputSection.screenConfig.bar, setting: "islands" })
+                    checked: outputSection.screenConfig.bar.islands
+                    onToggled: {
+                        outputSection.screenConfig.bar.islands = checked;
+                        GlobalConfig.save();
+                    }
+                }
+
+                ToggleRow {
+                    text: qsTr("Auto-hide taskbar (dodge windows)")
+                    subtext: qsTr("Hide the bar when windows approach it on this monitor")
+                    enabled: !root.isBarHiddenOn(outputSection.output.name)
+                    reset: ({ node: outputSection.screenConfig.bar, setting: "dodgeWindows" })
+                    checked: outputSection.screenConfig.bar.dodgeWindows
+                    onToggled: {
+                        outputSection.screenConfig.bar.dodgeWindows = checked;
+                        GlobalConfig.save();
+                    }
+                }
+
+                SelectRow {
+                    readonly property bool hasEntriesOverride: outputSection.screenConfig.bar.overrides.includes("entries")
+
+                    label: qsTr("Taskbar preset for %1").arg(outputSection.output.name)
+                    subtext: hasEntriesOverride
+                        ? qsTr("Custom per-monitor module set is active")
+                        : qsTr("Apply a quick module preset for this monitor without affecting others")
+                    enabled: !root.isBarHiddenOn(outputSection.output.name)
+                    menuItems: root.barPresetItems
+                    active: hasEntriesOverride ? null : root.barPresetItems[0]
+                    fallbackText: qsTr("Custom")
+                    onSelected: item => root.applyBarPreset(outputSection.output.name, item.value)
+                }
+
+                RowButton {
+                    icon: "view_column"
+                    text: qsTr("Customize taskbar modules on %1").arg(outputSection.output.name)
+                    subtext: root.expandedBarModules[outputSection.output.name]
+                        ? qsTr("Click to collapse per-monitor module switches")
+                        : qsTr("Show or hide individual bar modules independently on this monitor")
+                    enabled: !root.isBarHiddenOn(outputSection.output.name)
+                    trailingIcon: root.expandedBarModules[outputSection.output.name] ? "expand_less" : "expand_more"
+                    onClicked: root.toggleBarModulesExpanded(outputSection.output.name)
+                }
+
+                Repeater {
+                    model: (!root.isBarHiddenOn(outputSection.output.name) && root.expandedBarModules[outputSection.output.name])
+                        ? root.barModuleDefs
+                        : []
+
+                    delegate: ToggleRow {
+                        required property var modelData
+
+                        text: modelData.label
+                        checked: root.isBarModuleEnabled(outputSection.screenConfig.bar.entries, modelData.id)
+                        onToggled: root.setBarModuleEnabled(outputSection.output.name, modelData.id, checked)
                     }
                 }
 
