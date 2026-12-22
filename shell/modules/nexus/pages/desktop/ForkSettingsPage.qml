@@ -123,6 +123,155 @@ PageBase {
             }
         }
 
+        SectionHeader {
+            text: qsTr("Dynamic Island")
+        }
+
+        ToggleRow {
+            first: true
+            text: qsTr("Enable Dynamic Island")
+            subtext: qsTr("Floating pill at the top edge with music, karaoke lyrics, timer, volume and recorder")
+            checked: GlobalConfig.island.enabled
+            onToggled: {
+                GlobalConfig.island.enabled = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            text: qsTr("Show lyrics in collapsed pill")
+            subtext: qsTr("Display the current synced lyric line inside the compact island while playing")
+            enabled: GlobalConfig.island.enabled
+            checked: GlobalConfig.island.showLyricsInPill
+            onToggled: {
+                GlobalConfig.island.showLyricsInPill = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            text: qsTr("Adaptive color from album cover")
+            subtext: qsTr("Tint the island border, equalizer and scrubber to match the playing track")
+            enabled: GlobalConfig.island.enabled
+            checked: GlobalConfig.island.adaptiveColor
+            onToggled: {
+                GlobalConfig.island.adaptiveColor = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            text: qsTr("Bass Cat mascot")
+            subtext: qsTr("Animated cat in the collapsed pill that nods to the beat and sleeps on pause")
+            enabled: GlobalConfig.island.enabled
+            checked: GlobalConfig.island.bassCat
+            onToggled: {
+                GlobalConfig.island.bassCat = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        StepperRow {
+            label: qsTr("Auto-collapse delay (sec)")
+            subtext: qsTr("Collapse expanded island after pointer leaves (0 = disabled)")
+            enabled: GlobalConfig.island.enabled
+            reset: ({ node: GlobalConfig.island, setting: "autoCollapseSeconds" })
+            value: GlobalConfig.island.autoCollapseSeconds
+            from: 0
+            to: 30
+            stepSize: 1
+            onMoved: v => {
+                GlobalConfig.island.autoCollapseSeconds = Math.round(v);
+                GlobalConfig.save();
+            }
+        }
+
+        StepperRow {
+            label: qsTr("Top offset")
+            subtext: qsTr("Distance in pixels from the top edge of the monitor")
+            enabled: GlobalConfig.island.enabled
+            reset: ({ node: GlobalConfig.island, setting: "topMargin" })
+            value: GlobalConfig.island.topMargin
+            from: 0
+            to: 80
+            stepSize: 2
+            onMoved: v => {
+                GlobalConfig.island.topMargin = Math.round(v);
+                GlobalConfig.save();
+            }
+        }
+
+        StepperRow {
+            label: qsTr("Island scale")
+            subtext: qsTr("Size multiplier for the Dynamic Island")
+            enabled: GlobalConfig.island.enabled
+            reset: ({ node: GlobalConfig.island, setting: "scale" })
+            value: GlobalConfig.island.scale
+            from: 0.75
+            to: 1.4
+            stepSize: 0.05
+            onMoved: v => {
+                GlobalConfig.island.scale = Math.round(v * 100) / 100;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            text: qsTr("Hide in fullscreen")
+            subtext: qsTr("Automatically hide the island when a fullscreen window is active on its monitor")
+            enabled: GlobalConfig.island.enabled
+            checked: GlobalConfig.island.hideInFullscreen
+            onToggled: {
+                GlobalConfig.island.hideInFullscreen = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        ToggleRow {
+            last: true
+            text: qsTr("Hide in Game Mode")
+            subtext: qsTr("Hide the island automatically while Game Mode is active")
+            enabled: GlobalConfig.island.enabled
+            checked: GlobalConfig.island.hideInGameMode
+            onToggled: {
+                GlobalConfig.island.hideInGameMode = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        SectionHeader {
+            text: qsTr("Dynamic Island monitor")
+        }
+
+        RowButton {
+            first: true
+            last: root.displays.length === 0
+            icon: "monitor"
+            text: qsTr("Follow active monitor")
+            trailingIcon: (!GlobalConfig.island.screen || GlobalConfig.island.screen === "active") ? "check" : ""
+            onClicked: {
+                GlobalConfig.island.screen = "active";
+                GlobalConfig.save();
+            }
+        }
+
+        Repeater {
+            model: root.displays
+            delegate: RowButton {
+                required property string modelData
+                required property int index
+
+                last: index === root.displays.length - 1
+                icon: "monitor"
+                text: modelData
+                trailingIcon: GlobalConfig.island.screen === modelData ? "check" : ""
+                onClicked: {
+                    GlobalConfig.island.screen = modelData;
+                    GlobalConfig.save();
+                }
+            }
+        }
+
         RowButton {
             Layout.topMargin: Tokens.spacing.medium
             first: true

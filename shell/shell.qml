@@ -28,6 +28,7 @@ import "services" as Services
 import "modules"
 import "modules/drawers"
 import "modules/background"
+import "modules/island"
 import "modules/screenshot/regionSelector"
 import "modules/overview"
 import "modules/whatsnew" as WhatsNew
@@ -79,6 +80,7 @@ ShellRoot {
     EditModeOverlay {}
 
     Drawers {}
+    DynamicIsland {}
 
     IpcHandler {
         function screenshot(): void {

@@ -1879,6 +1879,20 @@ QtObject {
             subPage: "forkSettings"
         },
         {
+            label: qsTr("Dynamic Island"),
+            description: qsTr("Floating pill at the top edge with music, karaoke lyrics, timer, volume and recorder"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
+            label: qsTr("Bass Cat mascot"),
+            description: qsTr("Animated cat in the collapsed pill that nods to the beat and sleeps on pause"),
+            section: qsTr("Fork Settings"),
+            pageIdx: 1,
+            subPage: "forkSettings"
+        },
+        {
             label: qsTr("Enable automatically"),
             description: qsTr("Turn on game mode when a target window is focused or running"),
             section: qsTr("Game Mode"),

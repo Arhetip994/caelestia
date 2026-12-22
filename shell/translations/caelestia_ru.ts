@@ -9487,6 +9487,46 @@ Click to continue</source>
         <translation>Как на главном</translation>
     </message>
     <message>
+        <source>Style &amp; typography</source>
+        <translation>Стиль и типографика</translation>
+    </message>
+    <message>
+        <source>Custom greeting</source>
+        <translation>Своё приветствие</translation>
+    </message>
+    <message>
+        <source>Shown below the profile picture; leave empty for the default time-based greeting</source>
+        <translation>Отображается под аватаром; оставьте пустым для стандартного приветствия</translation>
+    </message>
+    <message>
+        <source>Default greeting</source>
+        <translation>Стандартное приветствие</translation>
+    </message>
+    <message>
+        <source>Clock size</source>
+        <translation>Размер часов</translation>
+    </message>
+    <message>
+        <source>Scale multiplier for the lock screen clock on both monitors</source>
+        <translation>Масштаб часов на экране блокировки для обоих мониторов</translation>
+    </message>
+    <message>
+        <source>Backdrop opacity</source>
+        <translation>Прозрачность подложки</translation>
+    </message>
+    <message>
+        <source>Opacity of the frosted lock screen container</source>
+        <translation>Плотность стеклянного фона экрана блокировки</translation>
+    </message>
+    <message>
+        <source>Card opacity</source>
+        <translation>Прозрачность карточек</translation>
+    </message>
+    <message>
+        <source>Opacity of weather, media, resource and notification cards</source>
+        <translation>Плотность карточек погоды, плеера, ресурсов и уведомлений</translation>
+    </message>
+    <message>
         <source>Visible components</source>
         <translation>Видимые элементы</translation>
     </message>
@@ -23174,6 +23214,90 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
 <context>
     <name>ForkSettingsPage</name>
     <message>
+        <source>Dynamic Island</source>
+        <translation>Динамический остров</translation>
+    </message>
+    <message>
+        <source>Enable Dynamic Island</source>
+        <translation>Включить Динамический остров</translation>
+    </message>
+    <message>
+        <source>Floating pill at the top edge with music, karaoke lyrics, timer, volume and recorder</source>
+        <translation>Плавающая пилюля у верхнего края с музыкой, караоке-текстом, таймером, громкостью и записью</translation>
+    </message>
+    <message>
+        <source>Show lyrics in collapsed pill</source>
+        <translation>Показывать строку текста в свёрнутом острове</translation>
+    </message>
+    <message>
+        <source>Display the current synced lyric line inside the compact island while playing</source>
+        <translation>Отображать текущую строку текста песни прямо внутри компактной пилюли</translation>
+    </message>
+    <message>
+        <source>Top offset</source>
+        <translation>Отступ сверху</translation>
+    </message>
+    <message>
+        <source>Distance in pixels from the top edge of the monitor</source>
+        <translation>Расстояние в пикселях от верхнего края монитора</translation>
+    </message>
+    <message>
+        <source>Island scale</source>
+        <translation>Масштаб острова</translation>
+    </message>
+    <message>
+        <source>Size multiplier for the Dynamic Island</source>
+        <translation>Множитель размера Динамического острова</translation>
+    </message>
+    <message>
+        <source>Hide in fullscreen</source>
+        <translation>Скрывать в полноэкранном режиме</translation>
+    </message>
+    <message>
+        <source>Automatically hide the island when a fullscreen window is active on its monitor</source>
+        <translation>Автоматически скрывать остров при полноэкранном окне на его мониторе</translation>
+    </message>
+    <message>
+        <source>Hide in Game Mode</source>
+        <translation>Скрывать в игровом режиме</translation>
+    </message>
+    <message>
+        <source>Hide the island automatically while Game Mode is active</source>
+        <translation>Автоматически скрывать остров при активном игровом режиме</translation>
+    </message>
+    <message>
+        <source>Dynamic Island monitor</source>
+        <translation>Монитор Динамического острова</translation>
+    </message>
+    <message>
+        <source>Follow active monitor</source>
+        <translation>Следовать за активным монитором</translation>
+    </message>
+    <message>
+        <source>Adaptive color from album cover</source>
+        <translation>Адаптивный цвет от обложки трека</translation>
+    </message>
+    <message>
+        <source>Tint the island border, equalizer and scrubber to match the playing track</source>
+        <translation>Окрашивать рамку, эквалайзер и скраббер острова в доминирующий цвет обложки</translation>
+    </message>
+    <message>
+        <source>Bass Cat mascot</source>
+        <translation>Кот Бас</translation>
+    </message>
+    <message>
+        <source>Animated cat in the collapsed pill that nods to the beat and sleeps on pause</source>
+        <translation>Анимированный кот в свёрнутой пилюле: кивает в такт музыке и засыпает на паузе</translation>
+    </message>
+    <message>
+        <source>Auto-collapse delay (sec)</source>
+        <translation>Автосворачивание (сек)</translation>
+    </message>
+    <message>
+        <source>Collapse expanded island after pointer leaves (0 = disabled)</source>
+        <translation>Сворачивать раскрытый остров после увода курсора (0 = отключено)</translation>
+    </message>
+    <message>
         <source>Fork Settings</source>
         <translation>Настройки форка</translation>
     </message>
@@ -23261,5 +23385,42 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
         <source>Added below each desktop row</source>
         <translation>Добавляется под каждым рядом рабочего стола</translation>
     </message>
+</context>
+<context>
+    <name>DynamicIsland</name>
+    <message><source>Unknown artist</source><translation>Неизвестный исполнитель</translation></message>
+    <message><source>Audio Mixer</source><translation>Микшер звука</translation></message>
+    <message><source>Shelf</source><translation>Полка</translation></message>
+    <message><source>Timer</source><translation>Таймер</translation></message>
+    <message><source>Screen recording</source><translation>Запись экрана</translation></message>
+    <message><source>Stop recording</source><translation>Остановить запись</translation></message>
+    <message><source>Stop REC</source><translation>Стоп REC</translation></message>
+    <message><source>Record</source><translation>Запись</translation></message>
+    <message><source>Weather</source><translation>Погода</translation></message>
+    <message><source>Settings</source><translation>Настройки</translation></message>
+    <message><source>Hide for 5 sec</source><translation>Скрыть на 5 сек</translation></message>
+    <message><source>%1 min</source><translation>%1 мин</translation></message>
+    <message><source>Start</source><translation>Старт</translation></message>
+    <message><source>Island timer</source><translation>Таймер острова</translation></message>
+    <message><source>Scroll wheel to adjust 1–99 min</source><translation>Крутите колесо для выбора 1–99 мин</translation></message>
+    <message><source>Add file to Dynamic Island Shelf</source><translation>Добавить файл на Полку</translation></message>
+</context>
+<context>
+    <name>MixerPanel</name>
+    <message><source>Audio Mixer</source><translation>Микшер звука</translation></message>
+    <message><source>Master</source><translation>Общая громкость</translation></message>
+    <message><source>No active app streams</source><translation>Нет активных аудиопотоков</translation></message>
+    <message><source>App</source><translation>Приложение</translation></message>
+</context>
+<context>
+    <name>ShelfPanel</name>
+    <message><source>SHELF</source><translation>ПОЛКА</translation></message>
+    <message><source>Clear</source><translation>Очистить</translation></message>
+    <message><source>Drop files onto the island or click +</source><translation>Перетащите файлы на остров или нажмите +</translation></message>
+</context>
+<context>
+    <name>WeatherPanel</name>
+    <message><source>Weather</source><translation>Погода</translation></message>
+    <message><source>Feels %1</source><translation>Ощущается %1</translation></message>
 </context>
 </TS>

@@ -19,6 +19,7 @@ qml_module(caelestia-config
         dashboardconfig.hpp
         dockconfig.hpp
         generalconfig.hpp
+        islandconfig.hpp
         launcherconfig.hpp
         lockconfig.hpp
         nexusconfig.hpp

@@ -15,6 +15,7 @@
 #include "dashboardconfig.hpp"
 #include "dockconfig.hpp"
 #include "generalconfig.hpp"
+#include "islandconfig.hpp"
 #include "launcherconfig.hpp"
 #include "lockconfig.hpp"
 #include "nexusconfig.hpp"
@@ -45,6 +46,7 @@ class ConfigRoot : public settings::RootNode {
     CONFIG_SUBOBJECT(BorderConfig, border)
     CONFIG_SUBOBJECT(DashboardConfig, dashboard)
     CONFIG_SUBOBJECT(DockConfig, dockPanel)
+    CONFIG_SUBOBJECT(IslandConfig, island)
     CONFIG_SUBOBJECT(LauncherConfig, launcher)
     CONFIG_SUBOBJECT(LockConfig, lock)
     CONFIG_SUBOBJECT(NexusConfig, nexus)

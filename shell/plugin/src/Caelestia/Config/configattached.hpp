@@ -19,6 +19,7 @@ class Config : public QQuickAttachedPropertyPropagator, public QQmlParserStatus 
     Q_MOC_INCLUDE("dashboardconfig.hpp")
     Q_MOC_INCLUDE("dockconfig.hpp")
     Q_MOC_INCLUDE("generalconfig.hpp")
+    Q_MOC_INCLUDE("islandconfig.hpp")
     Q_MOC_INCLUDE("launcherconfig.hpp")
     Q_MOC_INCLUDE("lockconfig.hpp")
     Q_MOC_INCLUDE("nexusconfig.hpp")
@@ -42,6 +43,7 @@ class Config : public QQuickAttachedPropertyPropagator, public QQmlParserStatus 
     Q_PROPERTY(const caelestia::config::BorderConfig* border READ border NOTIFY sourceChanged)
     Q_PROPERTY(const caelestia::config::DashboardConfig* dashboard READ dashboard NOTIFY sourceChanged)
     Q_PROPERTY(const caelestia::config::DockConfig* dockPanel READ dockPanel NOTIFY sourceChanged)
+    Q_PROPERTY(const caelestia::config::IslandConfig* island READ island NOTIFY sourceChanged)
     Q_PROPERTY(const caelestia::config::LauncherConfig* launcher READ launcher NOTIFY sourceChanged)
     Q_PROPERTY(const caelestia::config::LockConfig* lock READ lock NOTIFY sourceChanged)
     Q_PROPERTY(const caelestia::config::NexusConfig* nexus READ nexus NOTIFY sourceChanged)
@@ -70,6 +72,7 @@ public:
     [[nodiscard]] const BorderConfig* border() const;
     [[nodiscard]] const DashboardConfig* dashboard() const;
     [[nodiscard]] const DockConfig* dockPanel() const;
+    [[nodiscard]] const IslandConfig* island() const;
 
     [[nodiscard]] const LauncherConfig* launcher() const;
     [[nodiscard]] const LockConfig* lock() const;
