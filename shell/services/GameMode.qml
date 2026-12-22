@@ -44,6 +44,13 @@ Singleton {
     }
 
     on_WindowsChanged: {
+        if (!GlobalConfig.utilities.gameMode.autoEnable) {
+            if (root.enabled && root.autoEnabled) {
+                root.autoEnabled = false;
+                root.enabled = false;
+            }
+            return;
+        }
         const wins = root._windows || [];
         let matched = false;
         for (let i = 0; i < wins.length; i++)
@@ -55,6 +62,16 @@ Singleton {
         } else if (!matched && root.enabled && root.autoEnabled) {
             root.autoEnabled = false;
             root.enabled = false;
+        }
+    }
+
+    function applySkwdGameMode(enable: bool): void {
+        if (!Wallpapers.hasSkwd)
+            return;
+        if (enable) {
+            Quickshell.execDetached(["sh", "-c", "skwd-helm pause >/dev/null 2>&1; skwd-helm mute >/dev/null 2>&1"]);
+        } else {
+            Quickshell.execDetached(["sh", "-c", "skwd-helm resume >/dev/null 2>&1; skwd-helm unmute >/dev/null 2>&1"]);
         }
     }
 
@@ -104,20 +121,31 @@ Singleton {
             if (root.restoreVideoWallpaper)
                 GlobalConfig.background.videoWallpaperPaused = true;
 
+            root.applySkwdGameMode(true);
+            Notifs.setDndHold("gamemode", true);
+
             if (root.onHyprland)
                 setDynamicConfs();
             else
                 applyKwin(true);
 
+            Qt.callLater(() => {
+                gc();
+                CUtils.trimMemory();
+            });
+
             if (GlobalConfig.utilities.toasts.gameModeChanged)
                 Toaster.toast(qsTr("Game mode enabled"),
                     root.onHyprland ? qsTr("Disabled Hyprland animations, blur, gaps and shadows")
-                                    : qsTr("Paused video wallpaper, disabled blur and animations"), "gamepad");
+                                    : qsTr("Paused wallpapers, quieted notifications, disabled blur & animations, trimmed RAM"), "gamepad");
         } else {
             if (root.restoreVideoWallpaper) {
                 GlobalConfig.background.videoWallpaperPaused = false;
                 root.restoreVideoWallpaper = false;
             }
+
+            root.applySkwdGameMode(false);
+            Notifs.setDndHold("gamemode", false);
 
             if (root.onHyprland)
                 Kwin.extras.message("reload");
@@ -126,7 +154,7 @@ Singleton {
 
             if (GlobalConfig.utilities.toasts.gameModeChanged)
                 Toaster.toast(qsTr("Game mode disabled"),
-                    root.onHyprland ? qsTr("Hyprland settings restored") : qsTr("Desktop effects restored"), "gamepad");
+                    root.onHyprland ? qsTr("Hyprland settings restored") : qsTr("Wallpapers, notifications and desktop effects restored"), "gamepad");
         }
     }
 
@@ -149,6 +177,7 @@ Singleton {
                 Quickshell.execDetached(["rm", "-f", `${Paths.cache}/gamemode-state`]);
             } else {
                 root.applyKwin(false);
+                root.applySkwdGameMode(false);
             }
         }
     }

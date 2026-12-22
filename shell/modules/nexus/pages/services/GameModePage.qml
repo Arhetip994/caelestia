@@ -29,6 +29,19 @@ PageBase {
 
         SectionHeader {
             first: true
+            text: qsTr("Status")
+        }
+
+        ToggleRow {
+            first: true
+            last: true
+            text: qsTr("Game Mode active")
+            subtext: qsTr("Manually enable or disable Game Mode 2.0 right now")
+            checked: GameMode.enabled
+            onToggled: GameMode.enabled = checked
+        }
+
+        SectionHeader {
             text: qsTr("Auto-enable rules")
         }
 
@@ -122,10 +135,24 @@ PageBase {
             }
 
             InfoRow {
-                last: true
                 icon: "video_settings"
-                label: qsTr("Video wallpaper")
-                subtext: qsTr("Paused while game mode is on")
+                label: qsTr("Video & skwd-wall wallpapers")
+                subtext: qsTr("Animated wallpapers paused and muted via skwd-helm while game mode is on")
+                wrapSubtext: true
+            }
+
+            InfoRow {
+                icon: "notifications_off"
+                label: qsTr("Quiet notifications")
+                subtext: qsTr("Temporarily holds Do Not Disturb without overwriting your manual DND setting")
+                wrapSubtext: true
+            }
+
+            InfoRow {
+                last: true
+                icon: "memory"
+                label: qsTr("RAM & Dynamic Island")
+                subtext: qsTr("Trims shell memory on entry and hides Dynamic Island automatically")
                 wrapSubtext: true
             }
         }

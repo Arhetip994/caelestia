@@ -23453,4 +23453,16 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
     <message><source>Click to collapse per-monitor module switches</source><translation>Нажмите, чтобы свернуть список модулей</translation></message>
     <message><source>Show or hide individual bar modules independently on this monitor</source><translation>Включать или скрывать отдельные модули бара независимо для этого монитора</translation></message>
 </context>
+<context>
+    <name>GameModePage</name>
+    <message><source>Status</source><translation>Состояние</translation></message>
+    <message><source>Game Mode active</source><translation>Игровой режим активен</translation></message>
+    <message><source>Manually enable or disable Game Mode 2.0 right now</source><translation>Включить или выключить Игровой режим 2.0 вручную прямо сейчас</translation></message>
+    <message><source>Video &amp; skwd-wall wallpapers</source><translation>Видео-обои и skwd-wall</translation></message>
+    <message><source>Animated wallpapers paused and muted via skwd-helm while game mode is on</source><translation>Живые обои ставятся на паузу и без звука через skwd-helm на время игры</translation></message>
+    <message><source>Quiet notifications</source><translation>Тихие уведомления</translation></message>
+    <message><source>Temporarily holds Do Not Disturb without overwriting your manual DND setting</source><translation>Временно включает «Не беспокоить», не сбивая ваш ручной переключатель</translation></message>
+    <message><source>RAM &amp; Dynamic Island</source><translation>ОЗУ и Динамический остров</translation></message>
+    <message><source>Trims shell memory on entry and hides Dynamic Island automatically</source><translation>Очищает кэш ОЗУ оболочки при входе и автоматически скрывает Динамический остров</translation></message>
+</context>
 </TS>
