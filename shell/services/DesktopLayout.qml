@@ -322,7 +322,12 @@ Singleton {
                             col: Math.max(0, f.col | 0),
                             row: Math.max(0, f.row | 0),
                             w: Math.max(2, f.w | 0),
-                            h: Math.max(2, f.h | 0)
+                            h: Math.max(2, f.h | 0),
+                            collapsed: f.collapsed === true,
+                            tint: typeof f.tint === "string" ? f.tint : "",
+                            bgOpacity: (typeof f.bgOpacity === "number" && Number.isFinite(f.bgOpacity))
+                                ? Math.max(0, Math.min(0.85, f.bgOpacity))
+                                : 0.14
                         };
                         if (typeof f.screen === "string" && f.screen.length > 0)
                             fence.screen = f.screen;
@@ -337,7 +342,12 @@ Singleton {
                             col: Math.max(0, f.col | 0),
                             row: Math.max(0, f.row | 0),
                             w: Math.max(2, f.w | 0),
-                            h: Math.max(2, f.h | 0)
+                            h: Math.max(2, f.h | 0),
+                            collapsed: f.collapsed === true,
+                            tint: typeof f.tint === "string" ? f.tint : "",
+                            bgOpacity: (typeof f.bgOpacity === "number" && Number.isFinite(f.bgOpacity))
+                                ? Math.max(0, Math.min(0.85, f.bgOpacity))
+                                : 0.14
                         };
                         if (typeof f.screen === "string" && f.screen.length > 0)
                             fence.screen = f.screen;
@@ -482,7 +492,17 @@ Singleton {
         const fenceList = [];
         for (const id in fences) {
             const f = fences[id];
-            const item = { id, name: f.name, col: f.col, row: f.row, w: f.w, h: f.h };
+            const item = {
+                id,
+                name: f.name,
+                col: f.col,
+                row: f.row,
+                w: f.w,
+                h: f.h,
+                collapsed: f.collapsed === true,
+                tint: typeof f.tint === "string" ? f.tint : "",
+                bgOpacity: (typeof f.bgOpacity === "number" && Number.isFinite(f.bgOpacity)) ? f.bgOpacity : 0.14
+            };
             if (f.screen)
                 item.screen = f.screen;
             fenceList.push(item);

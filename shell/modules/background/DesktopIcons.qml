@@ -193,6 +193,40 @@ Item {
         };
     }
 
+    function isPosInsideCollapsedFence(pos: var, span: var): bool {
+        if (!pos)
+            return false;
+        const sw = span?.w ?? 1;
+        const sh = span?.h ?? 1;
+        for (let i = 0; i < screenFences.length; i++) {
+            const f = screenFences[i];
+            if (!f || !f.collapsed)
+                continue;
+            const g = fenceGeometry(f);
+            if (pos.col >= g.col && pos.row >= g.row && pos.col + sw <= g.col + g.w && pos.row + sh <= g.row + g.h)
+                return true;
+        }
+        return false;
+    }
+
+    function toggleFenceCollapsed(id: string): void {
+        const fence = DesktopLayout.fences[id];
+        if (!fence || !fenceBelongsToThisScreen(fence))
+            return;
+        const fences = Object.assign({}, DesktopLayout.fences);
+        fences[id] = Object.assign({}, fence, { collapsed: !fence.collapsed });
+        DesktopLayout.setFences(fences);
+    }
+
+    function updateFenceStyle(id: string, patch: var): void {
+        const fence = DesktopLayout.fences[id];
+        if (!fence || !fenceBelongsToThisScreen(fence))
+            return;
+        const fences = Object.assign({}, DesktopLayout.fences);
+        fences[id] = Object.assign({}, fence, patch);
+        DesktopLayout.setFences(fences);
+    }
+
     function spanOf(key: string): var {
         return spans[key] ?? { w: 1, h: 1 };
     }
@@ -2405,7 +2439,7 @@ wl-paste --no-newline --type text/uri-list`]
                 entry: root.entryOf(key)
                 groupName: root.groupOf(key)?.name ?? ""
                 groupMembers: isGroup ? root.groupEntries(root.nameOf(key)) : []
-                visible: root.iconsEnabled && pos !== null
+                visible: root.iconsEnabled && pos !== null && !root.isPosInsideCollapsedFence(pos, root.spanOf(key))
                 width: root.cellWidth
                 height: root.cellHeight
                 x: Math.max(0, Math.min(root.cols - 1, pos?.col ?? 0)) * root.cellWidth
