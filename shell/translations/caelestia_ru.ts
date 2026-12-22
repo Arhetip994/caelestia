@@ -23404,6 +23404,9 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
     <message><source>Island timer</source><translation>Таймер острова</translation></message>
     <message><source>Scroll wheel to adjust 1–99 min</source><translation>Крутите колесо для выбора 1–99 мин</translation></message>
     <message><source>Add file to Dynamic Island Shelf</source><translation>Добавить файл на Полку</translation></message>
+    <message><source>Dim 2nd monitor</source><translation>Затемнить 2-й монитор</translation></message>
+    <message><source>Off</source><translation>Выкл</translation></message>
+    <message><source>Notification</source><translation>Уведомление</translation></message>
 </context>
 <context>
     <name>MixerPanel</name>

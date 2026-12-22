@@ -19,6 +19,8 @@ import qs.modules.nexus
 Scope {
     id: root
 
+    property real secondaryDimLevel: 0.0
+
     readonly property var cfg: GlobalConfig.island
     readonly property ShellScreen targetScreen: {
         const screens = Screens.screens;
@@ -30,6 +32,11 @@ Scope {
                 return match;
         }
         return Screens.activeScreen ?? screens[0];
+    }
+
+    MonitorDimmer {
+        primaryScreenName: root.targetScreen?.name ?? ""
+        dimLevel: root.secondaryDimLevel
     }
 
     Loader {
@@ -49,7 +56,10 @@ Scope {
                 readonly property bool hasTimer: activeTimer !== null
                 readonly property bool isRecording: Recorder.running
                 readonly property bool hasShelf: shelfItems.length > 0
-                readonly property bool showSideBubble: panelMode === "pill" && (hasTimer || isRecording || hasShelf)
+                readonly property bool isDimmed: root.secondaryDimLevel > 0.01
+                readonly property real downloadBps: NetworkUsage.downloadSpeed ?? 0
+                property bool downloadActive: false
+                readonly property bool showSideBubble: panelMode === "pill" && (hasTimer || isRecording || hasShelf || downloadActive || isDimmed)
 
                 readonly property color obsidianBg: Qt.rgba(0.025, 0.028, 0.036, 0.95)
                 readonly property color accentColor: {
@@ -68,7 +78,7 @@ Scope {
                     rescaleSize: 48
                 }
 
-                property string panelMode: "pill" // "pill" | "player" | "menu" | "timer" | "mixer" | "shelf" | "weather"
+                property string panelMode: "pill" // "pill" | "player" | "menu" | "timer" | "mixer" | "shelf" | "weather" | "notif"
                 property bool hovered: false
                 property bool dragHover: false
                 property bool tempHidden: false
@@ -78,6 +88,67 @@ Scope {
                 property real livePos: 0
                 property string lastTrackKey: ""
                 property var shelfItems: []
+                property string lastSeenNotifId: ""
+                property var activeNotif: null
+
+                ServiceRef {
+                    service: win.visible ? NetworkUsage : null
+                }
+
+                onDownloadBpsChanged: {
+                    if (downloadBps >= 2 * 1024 * 1024) {
+                        downloadHoldTimer.stop();
+                        downloadActive = true;
+                    } else if (downloadActive) {
+                        downloadHoldTimer.restart();
+                    }
+                }
+
+                Timer {
+                    id: downloadHoldTimer
+                    interval: 2500
+                    repeat: false
+                    onTriggered: {
+                        if (win.downloadBps < 2 * 1024 * 1024)
+                            win.downloadActive = false;
+                    }
+                }
+
+                Timer {
+                    id: notifDismissTimer
+                    interval: 4500
+                    repeat: false
+                    onTriggered: {
+                        if (win.panelMode === "notif" && !win.hovered)
+                            win.panelMode = "pill";
+                    }
+                }
+
+                Connections {
+                    target: Notifs
+                    function onListChanged(): void {
+                        const list = Notifs.list;
+                        if (!list || list.length === 0)
+                            return;
+                        const newest = list[0];
+                        if (!newest || !newest.id || newest.id === win.lastSeenNotifId)
+                            return;
+                        win.lastSeenNotifId = newest.id;
+                        if (newest.closed || !newest.popup || Notifs.quiet || win.shouldHide)
+                            return;
+                        if (win.panelMode !== "pill" && win.panelMode !== "notif")
+                            return;
+                        win.activeNotif = {
+                            appName: newest.appName || qsTr("Notification"),
+                            summary: newest.summary || "",
+                            body: newest.body || "",
+                            icon: newest.materialIcon || "notifications",
+                            image: newest.image || ""
+                        };
+                        win.panelMode = "notif";
+                        notifDismissTimer.restart();
+                    }
+                }
 
                 function addShelfUrls(urls: var): void {
                     if (!urls || urls.length === 0)
@@ -170,7 +241,11 @@ Scope {
                 }
 
                 onPlayerChanged: syncTrack()
-                Component.onCompleted: syncTrack()
+                Component.onCompleted: {
+                    syncTrack();
+                    if (Notifs.list && Notifs.list.length > 0 && Notifs.list[0])
+                        lastSeenNotifId = Notifs.list[0].id || "";
+                }
 
                 Connections {
                     target: win.player
@@ -225,6 +300,14 @@ Scope {
                 }
 
                 function updateAutoCollapse(): void {
+                    if (win.panelMode === "notif") {
+                        if (win.hovered)
+                            notifDismissTimer.stop();
+                        else
+                            notifDismissTimer.restart();
+                        autoCollapseTimer.stop();
+                        return;
+                    }
                     if (root.cfg.autoCollapseSeconds > 0 && win.panelMode !== "pill" && !win.hovered && !win.lyricsManualScroll)
                         autoCollapseTimer.restart();
                     else
@@ -271,14 +354,16 @@ Scope {
                     readonly property real targetWidth: {
                         if (win.panelMode === "player")
                             return Math.round(440 * win.uiScale);
+                        if (win.panelMode === "notif")
+                            return Math.round(396 * win.uiScale);
                         if (win.panelMode === "mixer")
-                            return Math.round(350 * win.uiScale);
+                            return Math.round(360 * win.uiScale);
                         if (win.panelMode === "shelf")
                             return Math.round(430 * win.uiScale);
                         if (win.panelMode === "weather")
                             return Math.round(390 * win.uiScale);
                         if (win.panelMode === "menu")
-                            return Math.round(290 * win.uiScale);
+                            return Math.round(300 * win.uiScale);
                         if (win.panelMode === "timer")
                             return Math.round(326 * win.uiScale);
                         if (win.volumeOsdVisible)
@@ -293,14 +378,16 @@ Scope {
                                 return Math.round(168 * win.uiScale);
                             return Math.round((Lyrics.hasLyrics ? 344 : 204) * win.uiScale);
                         }
+                        if (win.panelMode === "notif")
+                            return Math.round(112 * win.uiScale);
                         if (win.panelMode === "mixer")
-                            return Math.round(Math.min(340, 150 + Math.max(1, Audio.appStreams.length) * 50) * win.uiScale);
+                            return Math.round(Math.min(370, (Audio.sinks.length > 1 ? 186 : 150) + Math.max(1, Audio.appStreams.length) * 50) * win.uiScale);
                         if (win.panelMode === "shelf")
                             return Math.round(168 * win.uiScale);
                         if (win.panelMode === "weather")
                             return Math.round(224 * win.uiScale);
                         if (win.panelMode === "menu")
-                            return Math.round(352 * win.uiScale);
+                            return Math.round((Screens.screens.length > 1 ? 394 : 352) * win.uiScale);
                         if (win.panelMode === "timer")
                             return Math.round(174 * win.uiScale);
                         return Math.round(38 * win.uiScale);
@@ -1254,6 +1341,61 @@ Scope {
                             }
                         }
 
+                        // Menu Row: Secondary Monitor Dimmer (click cycles 0 -> 45 -> 70 -> 0%, wheel dials 0-85%)
+                        Rectangle {
+                            visible: Screens.screens.length > 1
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.round(38 * win.uiScale)
+                            radius: Math.round(11 * win.uiScale)
+                            color: dimRowMa.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Math.round(8 * win.uiScale)
+                                anchors.rightMargin: Math.round(8 * win.uiScale)
+                                spacing: Math.round(10 * win.uiScale)
+
+                                MaterialIcon {
+                                    text: win.isDimmed ? "dark_mode" : "brightness_6"
+                                    color: win.isDimmed ? win.accentColor : Qt.rgba(1, 1, 1, 0.78)
+                                    fontStyle: Tokens.font.icon.small
+                                    fontScale: win.uiScale
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Dim 2nd monitor")
+                                    color: "#ffffff"
+                                    font.pixelSize: Math.round(13 * win.uiScale)
+                                    font.weight: Font.Medium
+                                }
+                                StyledText {
+                                    text: win.isDimmed ? (Math.round(root.secondaryDimLevel * 100) + "%") : qsTr("Off")
+                                    color: win.isDimmed ? win.accentColor : Qt.rgba(1, 1, 1, 0.5)
+                                    font.pixelSize: Math.round(12 * win.uiScale)
+                                    font.weight: Font.Bold
+                                }
+                            }
+
+                            MouseArea {
+                                id: dimRowMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.secondaryDimLevel < 0.1)
+                                        root.secondaryDimLevel = 0.45;
+                                    else if (root.secondaryDimLevel < 0.65)
+                                        root.secondaryDimLevel = 0.72;
+                                    else
+                                        root.secondaryDimLevel = 0.0;
+                                }
+                                onWheel: wheel => {
+                                    const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
+                                    root.secondaryDimLevel = Math.max(0.0, Math.min(0.85, Math.round((root.secondaryDimLevel + step) * 100) / 100));
+                                }
+                            }
+                        }
+
                         // Menu Row: Settings
                         Rectangle {
                             Layout.fillWidth: true
@@ -1551,6 +1693,111 @@ Scope {
 
                         Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     }
+
+                    // =========================================================
+                    // 8. LIVE ISLAND NOTIFICATION BANNER
+                    // =========================================================
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Math.round(16 * win.uiScale)
+                        anchors.rightMargin: Math.round(14 * win.uiScale)
+                        anchors.topMargin: Math.round(12 * win.uiScale)
+                        anchors.bottomMargin: Math.round(12 * win.uiScale)
+                        spacing: Math.round(12 * win.uiScale)
+                        opacity: win.panelMode === "notif" ? 1 : 0
+                        visible: opacity > 0.01
+
+                        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        StyledClippingRect {
+                            Layout.preferredWidth: Math.round(44 * win.uiScale)
+                            Layout.preferredHeight: Layout.preferredWidth
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Math.round(14 * win.uiScale)
+                            color: Qt.alpha(win.accentColor, 0.20)
+
+                            Image {
+                                anchors.fill: parent
+                                visible: Boolean(win.activeNotif && win.activeNotif.image)
+                                source: (win.activeNotif && win.activeNotif.image) ? win.activeNotif.image : ""
+                                fillMode: Image.PreserveAspectCrop
+                                sourceSize: Qt.size(96, 96)
+                                asynchronous: true
+                            }
+
+                            MaterialIcon {
+                                anchors.centerIn: parent
+                                visible: !(win.activeNotif && win.activeNotif.image)
+                                text: (win.activeNotif && win.activeNotif.icon) ? win.activeNotif.icon : "notifications"
+                                color: win.accentColor
+                                fontStyle: Tokens.font.icon.medium
+                                fontScale: win.uiScale
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 2
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: win.activeNotif ? win.activeNotif.appName.toUpperCase() : ""
+                                color: win.accentColor
+                                font.pixelSize: Math.round(10 * win.uiScale)
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: win.activeNotif ? win.activeNotif.summary : ""
+                                color: "#ffffff"
+                                font.pixelSize: Math.round(13.5 * win.uiScale)
+                                font.weight: Font.Bold
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                visible: Boolean(win.activeNotif && win.activeNotif.body)
+                                maximumLineCount: 2
+                                wrapMode: Text.WordWrap
+                                elide: Text.ElideRight
+                                text: win.activeNotif ? win.activeNotif.body : ""
+                                color: Qt.rgba(1, 1, 1, 0.72)
+                                font.pixelSize: Math.round(11.5 * win.uiScale)
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: Math.round(28 * win.uiScale)
+                            Layout.preferredHeight: Layout.preferredWidth
+                            Layout.alignment: Qt.AlignTop
+                            radius: Layout.preferredWidth / 2
+                            color: notifCloseMa.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+
+                            MaterialIcon {
+                                anchors.centerIn: parent
+                                text: "close"
+                                color: Qt.rgba(1, 1, 1, 0.72)
+                                fontStyle: Tokens.font.icon.small
+                                fontScale: 0.85 * win.uiScale
+                            }
+
+                            MouseArea {
+                                id: notifCloseMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    notifDismissTimer.stop();
+                                    win.panelMode = "pill";
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // =============================================================
@@ -1637,6 +1884,46 @@ Scope {
                                 font.weight: Font.Bold
                             }
                         }
+
+                        // Active download speed badge (auto-appears >= 2 MB/s)
+                        RowLayout {
+                            visible: win.downloadActive
+                            spacing: Math.round(3 * win.uiScale)
+
+                            MaterialIcon {
+                                text: "downloading"
+                                color: win.accentColor
+                                fontStyle: Tokens.font.icon.small
+                                fontScale: 0.85 * win.uiScale
+                            }
+
+                            StyledText {
+                                text: Units.formatBytes(win.downloadBps, true)
+                                color: win.accentColor
+                                font.pixelSize: Math.round(11.5 * win.uiScale)
+                                font.weight: Font.Bold
+                            }
+                        }
+
+                        // Secondary monitor dim indicator
+                        RowLayout {
+                            visible: win.isDimmed
+                            spacing: Math.round(3 * win.uiScale)
+
+                            MaterialIcon {
+                                text: "dark_mode"
+                                color: Qt.rgba(1, 1, 1, 0.82)
+                                fontStyle: Tokens.font.icon.small
+                                fontScale: 0.8 * win.uiScale
+                            }
+
+                            StyledText {
+                                text: Math.round(root.secondaryDimLevel * 100) + "%"
+                                color: Qt.rgba(1, 1, 1, 0.78)
+                                font.pixelSize: Math.round(11 * win.uiScale)
+                                font.weight: Font.DemiBold
+                            }
+                        }
                     }
 
                     MouseArea {
@@ -1647,6 +1934,8 @@ Scope {
                                 win.panelMode = "timer";
                             else if (win.hasShelf)
                                 win.panelMode = "shelf";
+                            else if (win.isDimmed)
+                                root.secondaryDimLevel = 0.0;
                             else if (win.isRecording)
                                 win.panelMode = "menu";
                         }

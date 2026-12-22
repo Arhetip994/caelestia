@@ -68,6 +68,69 @@ ColumnLayout {
         }
     }
 
+    // 1-click Audio Output switcher chips (Headphones / Speakers / Monitor)
+    ListView {
+        visible: Audio.sinks.length > 1
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.round(32 * root.uiScale)
+        orientation: ListView.Horizontal
+        spacing: Math.round(6 * root.uiScale)
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        model: Audio.sinks
+
+        delegate: Rectangle {
+            id: sinkChip
+
+            required property PwNode modelData
+
+            readonly property bool isCurrent: modelData === Audio.sink
+            readonly property string label: Audio.getNodeDisplayName(modelData)
+
+            height: Math.round(30 * root.uiScale)
+            width: Math.min(Math.round(165 * root.uiScale), chipRow.implicitWidth + Math.round(18 * root.uiScale))
+            radius: height / 2
+            color: isCurrent
+                ? root.accentColor
+                : (chipMa.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.07))
+
+            Behavior on color { ColorAnimation { duration: 140 } }
+
+            RowLayout {
+                id: chipRow
+
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, sinkChip.width - Math.round(14 * root.uiScale))
+                spacing: Math.round(5 * root.uiScale)
+
+                MaterialIcon {
+                    text: /head|ear|buds|arctis|hyperx|logitech|razer/i.test(sinkChip.label) ? "headphones" : "speaker"
+                    color: sinkChip.isCurrent ? Colours.palette.m3onPrimary : Qt.rgba(1, 1, 1, 0.78)
+                    fontStyle: Tokens.font.icon.small
+                    fontScale: 0.8 * root.uiScale
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: sinkChip.label
+                    color: sinkChip.isCurrent ? Colours.palette.m3onPrimary : "#ffffff"
+                    font.pixelSize: Math.round(11 * root.uiScale)
+                    font.weight: sinkChip.isCurrent ? Font.Bold : Font.Medium
+                }
+            }
+
+            MouseArea {
+                id: chipMa
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Audio.setAudioSink(sinkChip.modelData)
+            }
+        }
+    }
+
     // Master Volume row
     Rectangle {
         Layout.fillWidth: true
