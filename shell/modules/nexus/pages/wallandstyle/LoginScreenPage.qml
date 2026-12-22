@@ -75,8 +75,7 @@ PageBase {
             label: qsTr("Welcome message")
             subtext: qsTr("Choose whether the login screen shows its welcome message")
             menuItems: root.welcomeMessageItems
-            active: root.welcomeMessageItems.find(item => item.value === GlobalConfig.sddm.welcomeMessageMode)
-            reset: ({ node: GlobalConfig.sddm, setting: "welcomeMessageMode" })
+            active: root.welcomeMessageItems.find(item => item.value === GlobalConfig.sddm.welcomeMessageMode) ?? root.welcomeMessageItems[0]
             onSelected: item => {
                 GlobalConfig.sddm.welcomeMessageMode = item.value;
                 GlobalConfig.save();

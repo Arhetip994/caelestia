@@ -7,6 +7,7 @@ Rectangle {
     id: root
 
     property var greetingInfo: ({ greeting: qsTr("Good day"), icon: "sunny", iconColor: "#9bd0cc" })
+    property string customGreeting: ""
     property string userName: qsTr("User")
     property real centerScale: 1.0
     property real centerWidth: 600 * centerScale
@@ -35,6 +36,7 @@ Rectangle {
             color: root.greetingInfo ? (root.greetingInfo.iconColor || root.clPrimary) : root.clPrimary
         }
         RowLayout {
+            visible: root.customGreeting.length === 0
             spacing: Math.max(2, Math.round(4 * root.centerScale))
             Text {
                 text: (root.greetingInfo ? root.greetingInfo.greeting : "") + ","
@@ -48,6 +50,13 @@ Rectangle {
                 font { pixelSize: Math.max(11, Math.round(13 * root.centerScale)); family: "Rubik"; weight: Font.Bold }
                 elide: Text.ElideRight
             }
+        }
+        Text {
+            visible: root.customGreeting.length > 0
+            text: root.customGreeting
+            color: root.clPrimary
+            font { pixelSize: Math.max(11, Math.round(13 * root.centerScale)); family: "Rubik"; weight: Font.Bold }
+            elide: Text.ElideRight
         }
     }
 }

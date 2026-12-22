@@ -51,6 +51,10 @@ Item {
     property bool showMedia: true
     property bool showResources: true
     property string secondaryScreenMode: "posterClock"
+    property string customGreeting: ""
+    property real clockScale: 1.0
+    property real surfaceOpacity: 0.50
+    property real cardOpacity: 0.60
     property bool blurWallpaper: false
     property bool animateTransitions: true
     property bool configLoaded: false
@@ -85,8 +89,8 @@ Item {
     readonly property real bgMargin: 16 * (lockHeight / 1080)
     readonly property real cardRadius: bgRadius - bgMargin
 
-    readonly property color clCardBg: alterColour(clSurfaceContainer, 0.60, 1)
-    readonly property color clCardBgHigh: alterColour(clSurfaceContainerHigh, 0.60, 1)
+    readonly property color clCardBg: alterColour(clSurfaceContainer, lockScreenUi.cardOpacity, 1)
+    readonly property color clCardBgHigh: alterColour(clSurfaceContainerHigh, lockScreenUi.cardOpacity, 1)
 
     property color clSurface: "#0a0f0f"
     property color clSurfaceFg: "#dce8e6"
@@ -333,6 +337,14 @@ Item {
                     lockScreenUi.showResources = lk.showResources;
                 if (typeof lk.secondaryScreenMode === "string")
                     lockScreenUi.secondaryScreenMode = lk.secondaryScreenMode;
+                if (typeof lk.customGreeting === "string")
+                    lockScreenUi.customGreeting = lk.customGreeting;
+                if (typeof lk.clockScale === "number" && lk.clockScale >= 0.5 && lk.clockScale <= 2.0)
+                    lockScreenUi.clockScale = lk.clockScale;
+                if (typeof lk.surfaceOpacity === "number" && lk.surfaceOpacity >= 0.05 && lk.surfaceOpacity <= 1.0)
+                    lockScreenUi.surfaceOpacity = lk.surfaceOpacity;
+                if (typeof lk.cardOpacity === "number" && lk.cardOpacity >= 0.05 && lk.cardOpacity <= 1.0)
+                    lockScreenUi.cardOpacity = lk.cardOpacity;
                 if (cfg.session && cfg.session.icons)
                     lockScreenUi.sessionIcons = cfg.session.icons;
                 if (typeof lk.showSleep === "boolean")
@@ -780,7 +792,7 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(lockScreenUi.clSurface.r, lockScreenUi.clSurface.g, lockScreenUi.clSurface.b, 0.50)
+                    color: Qt.rgba(lockScreenUi.clSurface.r, lockScreenUi.clSurface.g, lockScreenUi.clSurface.b, lockScreenUi.surfaceOpacity)
                 }
             }
 
@@ -898,7 +910,7 @@ Item {
                             visible: lockScreenUi.showClock
                             Layout.alignment: Qt.AlignHCenter
                             use12h: lockScreenUi.use12h
-                            centerScale: lockScreenUi.centerScale
+                            centerScale: lockScreenUi.centerScale * lockScreenUi.clockScale
                             clPrimary: lockScreenUi.clPrimary
                             clSecondary: lockScreenUi.clSecondary
                             clSurfaceContainerHigh: lockScreenUi.clCardBgHigh
@@ -931,6 +943,7 @@ Item {
                             centerScale: lockScreenUi.centerScale
                             centerWidth: lockScreenUi.centerWidth
                             greetingInfo: lockScreenUi.greetingInfo
+                            customGreeting: lockScreenUi.customGreeting
                             userName: typeof kscreenlocker_userName !== "undefined" ? kscreenlocker_userName : "User"
                             clSurfaceVariantFg: lockScreenUi.clSurfaceVariantFg
                             clPrimary: lockScreenUi.clPrimary
@@ -1205,7 +1218,7 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(lockScreenUi.clSurface.r, lockScreenUi.clSurface.g, lockScreenUi.clSurface.b, 0.50)
+                    color: Qt.rgba(lockScreenUi.clSurface.r, lockScreenUi.clSurface.g, lockScreenUi.clSurface.b, lockScreenUi.surfaceOpacity)
                 }
             }
 
@@ -1256,7 +1269,7 @@ Item {
                         visible: lockScreenUi.showClock
                         Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                         use12h: lockScreenUi.use12h
-                        centerScale: lockScreenUi.centerScale
+                        centerScale: lockScreenUi.centerScale * lockScreenUi.clockScale
                         clPrimary: lockScreenUi.clPrimary
                         clSecondary: lockScreenUi.clSecondary
                         clSurfaceContainerHigh: lockScreenUi.clCardBgHigh
@@ -1272,6 +1285,7 @@ Item {
                     centerScale: lockScreenUi.centerScale
                     centerWidth: lockScreenUi.centerWidth
                     greetingInfo: lockScreenUi.greetingInfo
+                    customGreeting: lockScreenUi.customGreeting
                     userName: typeof kscreenlocker_userName !== "undefined" ? kscreenlocker_userName : "User"
                     pillColor: lockScreenUi.clCardBg
                     clSurfaceVariantFg: lockScreenUi.clSurfaceVariantFg
@@ -1417,6 +1431,8 @@ Item {
             mode: lockScreenUi.secondaryScreenMode
             use12h: lockScreenUi.use12h
             centerScale: lockScreenUi.centerScale
+            clockScale: lockScreenUi.clockScale
+            surfaceOpacity: lockScreenUi.surfaceOpacity
             bgRadius: lockScreenUi.bgRadius
             cardRadius: lockScreenUi.cardRadius
             mediaInfo: lockScreenUi.liveMedia

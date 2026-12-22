@@ -350,9 +350,61 @@ PageBase {
             subtext: qsTr("Choose what is displayed on secondary or vertical monitors while locked")
             menuItems: root.secondaryScreenModeItems
             active: root.secondaryScreenModeItems.find(item => item.value === GlobalConfig.lock.secondaryScreenMode) ?? root.secondaryScreenModeItems[1]
-            reset: ({ node: GlobalConfig.lock, setting: "secondaryScreenMode" })
             onSelected: item => {
                 GlobalConfig.lock.secondaryScreenMode = item.value;
+                GlobalConfig.save();
+            }
+        }
+
+        SectionHeader {
+            text: qsTr("Style & typography")
+        }
+
+        TextFieldRow {
+            first: true
+            label: qsTr("Custom greeting")
+            subtext: qsTr("Shown below the profile picture; leave empty for the default time-based greeting")
+            value: GlobalConfig.lock.customGreeting
+            placeholderText: qsTr("Default greeting")
+            onEditingFinished: value => {
+                GlobalConfig.lock.customGreeting = value.trim();
+                GlobalConfig.save();
+            }
+        }
+
+        StepperRow {
+            label: qsTr("Clock size")
+            subtext: qsTr("Scale multiplier for the lock screen clock on both monitors")
+            reset: ({ node: GlobalConfig.lock, setting: "clockScale" })
+            value: GlobalConfig.lock.clockScale
+            from: 0.7
+            to: 1.5
+            stepSize: 0.05
+            onMoved: v => {
+                GlobalConfig.lock.clockScale = Math.round(v * 100) / 100;
+                GlobalConfig.save();
+            }
+        }
+
+        SliderRow {
+            label: qsTr("Backdrop opacity")
+            subtext: qsTr("Opacity of the frosted lock screen container")
+            valueLabel: Math.round(GlobalConfig.lock.surfaceOpacity * 100) + "%"
+            value: (GlobalConfig.lock.surfaceOpacity - 0.15) / 0.70
+            onMoved: v => {
+                GlobalConfig.lock.surfaceOpacity = Math.round((0.15 + v * 0.70) * 100) / 100;
+                GlobalConfig.save();
+            }
+        }
+
+        SliderRow {
+            last: true
+            label: qsTr("Card opacity")
+            subtext: qsTr("Opacity of weather, media, resource and notification cards")
+            valueLabel: Math.round(GlobalConfig.lock.cardOpacity * 100) + "%"
+            value: (GlobalConfig.lock.cardOpacity - 0.20) / 0.70
+            onMoved: v => {
+                GlobalConfig.lock.cardOpacity = Math.round((0.20 + v * 0.70) * 100) / 100;
                 GlobalConfig.save();
             }
         }

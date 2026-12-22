@@ -10,6 +10,8 @@ Item {
     property string mode: "posterClock"
     property bool use12h: false
     property real centerScale: 1.0
+    property real clockScale: 1.0
+    property real surfaceOpacity: 0.54
     property real bgRadius: 42
     property real cardRadius: 26
     property var currentTime: new Date()
@@ -131,7 +133,7 @@ Item {
                     color: root.clPrimary
                     font {
                         family: root.clockFontFamily
-                        pixelSize: Math.max(96, Math.round(Math.min(root.width * 0.34, 260 * root.centerScale)))
+                        pixelSize: Math.max(80, Math.round(Math.min(root.width * 0.34, 260 * root.centerScale) * root.clockScale))
                         weight: Font.Bold
                         variableAxes: ({ "wdth": 100 })
                     }
@@ -153,7 +155,7 @@ Item {
                     color: root.clSurfaceFg
                     font {
                         family: root.clockFontFamily
-                        pixelSize: Math.max(96, Math.round(Math.min(root.width * 0.34, 260 * root.centerScale)))
+                        pixelSize: Math.max(80, Math.round(Math.min(root.width * 0.34, 260 * root.centerScale) * root.clockScale))
                         weight: Font.Light
                         variableAxes: ({ "wdth": 100 })
                     }
@@ -348,7 +350,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        color: Qt.rgba(root.clSurface.r, root.clSurface.g, root.clSurface.b, 0.54)
+                        color: Qt.rgba(root.clSurface.r, root.clSurface.g, root.clSurface.b, root.surfaceOpacity)
                     }
                 }
 
@@ -488,7 +490,7 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(root.clSurface.r, root.clSurface.g, root.clSurface.b, 0.56)
+                    color: Qt.rgba(root.clSurface.r, root.clSurface.g, root.clSurface.b, root.surfaceOpacity)
                 }
             }
 

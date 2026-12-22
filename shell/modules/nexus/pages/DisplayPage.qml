@@ -309,7 +309,7 @@ PageBase {
                     visible: Displays.supportsHdr(outputSection.output)
                     text: qsTr("HDR")
                     subtext: qsTr("High dynamic range, and the wide colour gamut that goes with it")
-                    checked: outputSection.output.hdr
+                    checked: Boolean(outputSection.output.hdr)
                     onToggled: Displays.setHdr(outputSection.output.name, checked)
                 }
 
