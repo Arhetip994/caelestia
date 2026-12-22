@@ -37,6 +37,29 @@ Rectangle {
     property real midRadius: mainCard.radius / 1.4
     property real smallRadius: mainCard.radius / 2
 
+    readonly property bool isPortrait: height > width * 1.15
+    readonly property bool isSecondaryScreen: {
+        const screens = Qt.application.screens;
+        if (!screens || screens.length <= 1)
+            return false;
+        let hasLandscape = false;
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i].width >= screens[i].height) {
+                hasLandscape = true;
+                break;
+            }
+        }
+        if (hasLandscape && root.isPortrait)
+            return true;
+        if (hasLandscape && !root.isPortrait) {
+            for (let i = 0; i < screens.length; i++) {
+                if (screens[i].width >= screens[i].height)
+                    return Screen.name !== screens[i].name;
+            }
+        }
+        return Screen.name !== screens[0].name;
+    }
+
     width: 1920
     height: 1080
     color: "#131313"
@@ -92,7 +115,7 @@ Rectangle {
     Item {
         id: keylogger
 
-        focus: true
+        focus: !root.isSecondaryScreen
         Keys.onPressed: function (event) {
             if (event.key === Qt.Key_Escape) {
                 if (root.welcomeMessageEnabled)
@@ -168,6 +191,7 @@ Rectangle {
     }
 
     Greeting {
+        visible: !root.isSecondaryScreen
         anchors.centerIn: parent
         firstInput: root.firstInput
         mainCardRadius: root.midRadius
@@ -197,7 +221,8 @@ Rectangle {
 
         width: 1350
         height: 750
-        scale: root.firstInput ? 0.5 : 1
+        visible: !root.isSecondaryScreen
+        scale: (root.firstInput ? 0.5 : 1) * Math.min(1.0, (root.width * 0.94) / 1350)
         opacity: root.firstInput ? 0 : 1
         anchors.centerIn: parent
         radius: 70
@@ -552,6 +577,207 @@ Rectangle {
                 context.closePath();
                 context.fillStyle = "#4cdadb";
                 context.fill();
+            }
+        }
+    }
+
+    // Clean secondary / vertical monitor view: blurred wallpaper + poster clock + weather
+    Item {
+        id: secondaryClockOverlay
+
+        anchors.fill: parent
+        visible: root.isSecondaryScreen
+
+        property date now: new Date()
+        property string weatherTemp: ""
+        property string weatherDesc: ""
+        property string weatherIcon: "cloud"
+        property int weatherRetries: 0
+
+        readonly property string hoursText: {
+            var h = now.getHours();
+            if (root.ap) {
+                h = h % 12;
+                if (h === 0) h = 12;
+            }
+            return h < 10 ? "0" + h : "" + h;
+        }
+        readonly property string minutesText: {
+            var m = now.getMinutes();
+            return m < 10 ? "0" + m : "" + m;
+        }
+        readonly property string dateLine: now.toLocaleDateString(Qt.locale(), "dddd • d MMM").toUpperCase()
+
+        function wmoInfo(code, isDay) {
+            if (code === 0) return { icon: isDay ? "sunny" : "bedtime", desc: "Ясно" };
+            if (code === 1 || code === 2) return { icon: isDay ? "partly_cloudy_day" : "partly_cloudy_night", desc: "Переменная облачность" };
+            if (code === 3) return { icon: "cloud", desc: "Пасмурно" };
+            if (code === 45 || code === 48) return { icon: "foggy", desc: "Туман" };
+            if (code >= 51 && code <= 67) return { icon: "rainy", desc: "Дождь" };
+            if (code >= 71 && code <= 77) return { icon: "weather_snowy", desc: "Снег" };
+            if (code >= 80 && code <= 82) return { icon: "rainy", desc: "Ливень" };
+            if (code >= 85 && code <= 86) return { icon: "weather_snowy", desc: "Снегопад" };
+            if (code >= 95) return { icon: "thunderstorm", desc: "Гроза" };
+            return { icon: "cloud", desc: "" };
+        }
+
+        function fetchWeatherFor(lat, lon) {
+            var xhr = new XMLHttpRequest();
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== XMLHttpRequest.DONE) return;
+                if (xhr.status === 200) {
+                    try {
+                        var data = JSON.parse(xhr.responseText);
+                        var cur = data.current || data.current_weather;
+                        if (cur) {
+                            var t = Math.round(cur.temperature_2m !== undefined ? cur.temperature_2m : cur.temperature);
+                            var code = cur.weather_code !== undefined ? cur.weather_code : cur.weathercode;
+                            var isDay = cur.is_day !== undefined ? cur.is_day === 1 : true;
+                            var info = secondaryClockOverlay.wmoInfo(code, isDay);
+                            secondaryClockOverlay.weatherTemp = (t > 0 ? "+" : "") + t + "°C";
+                            secondaryClockOverlay.weatherIcon = info.icon;
+                            secondaryClockOverlay.weatherDesc = info.desc;
+                        }
+                    } catch (e) {}
+                } else if (secondaryClockOverlay.weatherRetries < 3) {
+                    secondaryClockOverlay.weatherRetries++;
+                    weatherRetryTimer.restart();
+                }
+            };
+            xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code,is_day&timezone=auto");
+            xhr.send();
+        }
+
+        function loadWeather() {
+            if (!root.isSecondaryScreen)
+                return;
+            var lat = config.weatherLat || "";
+            var lon = config.weatherLon || "";
+            if (lat && lon) {
+                fetchWeatherFor(lat, lon);
+                return;
+            }
+            var geo = new XMLHttpRequest();
+            geo.onreadystatechange = function() {
+                if (geo.readyState !== XMLHttpRequest.DONE) return;
+                if (geo.status === 200) {
+                    try {
+                        var g = JSON.parse(geo.responseText);
+                        if (g.latitude !== undefined && g.longitude !== undefined) {
+                            secondaryClockOverlay.fetchWeatherFor(g.latitude, g.longitude);
+                            return;
+                        }
+                    } catch (e) {}
+                }
+                if (secondaryClockOverlay.weatherRetries < 3) {
+                    secondaryClockOverlay.weatherRetries++;
+                    weatherRetryTimer.restart();
+                }
+            };
+            geo.open("GET", "https://ipwho.is/?fields=latitude,longitude");
+            geo.send();
+        }
+
+        Component.onCompleted: {
+            if (root.isSecondaryScreen)
+                loadWeather();
+        }
+
+        Timer {
+            interval: 1000
+            repeat: true
+            running: root.isSecondaryScreen
+            onTriggered: secondaryClockOverlay.now = new Date()
+        }
+
+        Timer {
+            id: weatherRetryTimer
+            interval: 4000
+            repeat: false
+            onTriggered: secondaryClockOverlay.loadWeather()
+        }
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            spacing: 18
+
+            ColumnLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: -34
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: secondaryClockOverlay.hoursText
+                    color: config.text || "#e2e2e2"
+                    font.family: googleSansFlex.name
+                    font.pixelSize: Math.max(120, Math.round(Math.min(root.width * 0.28, 220)))
+                    font.weight: Font.Bold
+                    font.variableAxes: ({ "wght": 600, "wdth": 85 })
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: secondaryClockOverlay.minutesText
+                    color: config.text || "#e2e2e2"
+                    opacity: 0.85
+                    font.family: googleSansFlex.name
+                    font.pixelSize: Math.max(120, Math.round(Math.min(root.width * 0.28, 220)))
+                    font.weight: Font.Light
+                    font.variableAxes: ({ "wght": 300, "wdth": 85 })
+                }
+            }
+
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: secondaryClockOverlay.dateLine
+                color: config.text || "#e2e2e2"
+                opacity: 0.9
+                font.family: "Rubik"
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
+                font.letterSpacing: 3.0
+            }
+
+            Rectangle {
+                visible: secondaryClockOverlay.weatherTemp.length > 0
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 10
+                implicitWidth: secWeatherRow.implicitWidth + 36
+                implicitHeight: secWeatherRow.implicitHeight + 20
+                radius: implicitHeight / 2
+                color: Qt.rgba(0.08, 0.10, 0.10, 0.55)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.16)
+
+                RowLayout {
+                    id: secWeatherRow
+                    anchors.centerIn: parent
+                    spacing: 10
+
+                    Text {
+                        text: secondaryClockOverlay.weatherIcon
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 24
+                        color: config.text || "#e2e2e2"
+                    }
+
+                    Text {
+                        text: secondaryClockOverlay.weatherTemp
+                        color: config.text || "#e2e2e2"
+                        font.family: "Rubik"
+                        font.pixelSize: 20
+                        font.weight: Font.Bold
+                    }
+
+                    Text {
+                        visible: secondaryClockOverlay.weatherDesc.length > 0
+                        text: "·  " + secondaryClockOverlay.weatherDesc
+                        color: config.text || "#e2e2e2"
+                        opacity: 0.78
+                        font.family: "Rubik"
+                        font.pixelSize: 16
+                    }
+                }
             }
         }
     }
