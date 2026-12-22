@@ -23468,4 +23468,28 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
     <message><source>RAM &amp; Dynamic Island</source><translation>ОЗУ и Динамический остров</translation></message>
     <message><source>Trims shell memory on entry and hides Dynamic Island automatically</source><translation>Очищает кэш ОЗУ оболочки при входе и автоматически скрывает Динамический остров</translation></message>
 </context>
+<context>
+    <name>RadialMenu</name>
+    <message><source>Open radial quick menu at cursor</source><translation>Открыть радиальное меню у курсора</translation></message>
+    <message><source>Screenshot</source><translation>Скриншот</translation></message>
+    <message><source>Area snip</source><translation>Область экрана</translation></message>
+    <message><source>OCR Text</source><translation>OCR текст</translation></message>
+    <message><source>Extract text</source><translation>Распознать текст</translation></message>
+    <message><source>Stop REC</source><translation>Стоп REC</translation></message>
+    <message><source>Record</source><translation>Запись</translation></message>
+    <message><source>Recording active</source><translation>Идёт запись</translation></message>
+    <message><source>Screen video</source><translation>Видео с экрана</translation></message>
+    <message><source>Game Mode</source><translation>Игровой режим</translation></message>
+    <message><source>Active</source><translation>Активен</translation></message>
+    <message><source>Off</source><translation>Выкл</translation></message>
+    <message><source>Next Wall</source><translation>Сменить обои</translation></message>
+    <message><source>Switch Audio</source><translation>Сменить звук</translation></message>
+    <message><source>Stop Timer</source><translation>Стоп таймер</translation></message>
+    <message><source>Timer 10m</source><translation>Таймер 10м</translation></message>
+    <message><source>Quick countdown</source><translation>Быстрый отсчёт</translation></message>
+    <message><source>Quick timer</source><translation>Быстрый таймер</translation></message>
+    <message><source>Lock</source><translation>Блокировка</translation></message>
+    <message><source>Lock screen</source><translation>Заблокировать</translation></message>
+    <message><source>Cancel</source><translation>Отмена</translation></message>
+</context>
 </TS>

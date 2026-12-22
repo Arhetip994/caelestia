@@ -29,6 +29,7 @@ import "modules"
 import "modules/drawers"
 import "modules/background"
 import "modules/island"
+import "modules/radial"
 import "modules/screenshot/regionSelector"
 import "modules/overview"
 import "modules/whatsnew" as WhatsNew
@@ -81,6 +82,9 @@ ShellRoot {
 
     Drawers {}
     DynamicIsland {}
+    RadialMenu {
+        regionSelector: root.regionSelector
+    }
 
     IpcHandler {
         function screenshot(): void {
