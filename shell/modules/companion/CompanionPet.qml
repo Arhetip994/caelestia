@@ -208,6 +208,8 @@ Scope {
                 property double lastTrackToastMs: 0
                 property int highCpuTicks: 0
                 property double lastCpuToastMs: 0
+                property string lastSeenNotifId: ""
+                property bool fileDragHover: false
 
                 function wakeUp(): void {
                     if (currentMood === "sleepy")
@@ -244,6 +246,29 @@ Scope {
                 Component.onCompleted: {
                     syncAvatarFromMargins();
                     lastAnnouncedTrack = currentTrackTitle;
+                    if (Notifs.list && Notifs.list.length > 0 && Notifs.list[0])
+                        lastSeenNotifId = Notifs.list[0].id || "";
+                }
+
+                // Live notification reactions
+                Connections {
+                    target: Notifs
+                    function onListChanged(): void {
+                        if (!CompanionStore.autonomousReactions || Notifs.quiet || win.shouldHide || win.panelOpen)
+                            return;
+                        const list = Notifs.list;
+                        if (!list || list.length === 0)
+                            return;
+                        const newest = list[0];
+                        if (!newest || !newest.id || newest.id === win.lastSeenNotifId)
+                            return;
+                        win.lastSeenNotifId = newest.id;
+                        if (newest.closed || !newest.popup)
+                            return;
+                        const app = newest.appName || qsTr("Уведомление");
+                        const sum = (newest.summary || "").trim();
+                        win.showQuickToast(sum ? ("📩 " + app + ": " + sum) : ("📩 " + app), "surprised");
+                    }
                 }
 
                 Connections {
@@ -701,12 +726,50 @@ Scope {
                     width: avatar.implicitWidth
                     height: avatar.implicitHeight
 
+                    // Glowing drop ring when dragging a file/image over the companion
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: parent.width + 10
+                        height: parent.height + 10
+                        radius: width / 2
+                        visible: win.fileDragHover
+                        color: Qt.alpha(Colours.palette.m3primary, 0.16)
+                        border.width: 2
+                        border.color: Colours.palette.m3primary
+                    }
+
+                    DropArea {
+                        anchors.fill: parent
+                        anchors.margins: -8
+                        onEntered: drag => {
+                            if (drag.hasUrls) {
+                                win.fileDragHover = true;
+                                win.wakeUp();
+                                win.stopWalking();
+                                win.showQuickToast(qsTr("Брось файл сюда — разберу! 📎"), "curious");
+                                drag.acceptProposedAction();
+                            }
+                        }
+                        onExited: win.fileDragHover = false
+                        onDropped: drop => {
+                            win.fileDragHover = false;
+                            if (drop.hasUrls && drop.urls.length > 0) {
+                                const firstUrl = String(drop.urls[0]);
+                                win.toastVisible = false;
+                                win.panelOpen = true;
+                                win.speechText = "";
+                                brain.analyzeFile(firstUrl);
+                                drop.acceptProposedAction();
+                            }
+                        }
+                    }
+
                     CompanionAvatar {
                         id: avatar
 
                         anchors.centerIn: parent
                         modelId: CompanionStore.model
-                        mood: brain.busy ? "thinking" : win.currentMood
+                        mood: win.fileDragHover ? "curious" : (brain.busy ? "thinking" : win.currentMood)
                         walking: win.walking
                         facingDir: win.facingDir
                         playing: win.isPlaying

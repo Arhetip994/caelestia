@@ -323,7 +323,27 @@ Item {
         visionCaptureProc.running = true;
     }
 
-    function askLlm(promptText: string, imagePath: string): void {
+    function analyzeFile(rawPath: string): void {
+        if (busy || !rawPath)
+            return;
+        const localPath = rawPath.startsWith("file://") ? decodeURIComponent(rawPath.slice(7)) : rawPath;
+        const parts = localPath.split("/");
+        const fname = parts[parts.length - 1] || localPath;
+        const isImg = /\.(png|jpe?g|webp|gif|bmp)$/i.test(fname);
+
+        if (!CompanionStore.aiReady) {
+            emitLocalReply(qsTr("Получил файл «%1». Подключи ИИ в Nexus → Компаньон и ИИ, чтобы я мог его проанализировать!").arg(fname));
+            return;
+        }
+
+        CompanionStore.pushMessage("user", (isImg ? "🖼️ " : "📎 ") + fname, { hasImage: isImg });
+        const prompt = isImg
+            ? qsTr("Посмотри на это изображение (%1) и кратко опиши, что на нём, или помоги, если там код/ошибка.").arg(fname)
+            : qsTr("Проанализируй прикреплённый файл (%1): кратко объясни суть, структуру и отметь возможные ошибки или улучшения.").arg(fname);
+        askLlm(prompt, isImg ? localPath : "", isImg ? "" : localPath);
+    }
+
+    function askLlm(promptText: string, imagePath: string, filePath): void {
         root.busy = true;
         moodRequested("thinking");
 
@@ -357,7 +377,8 @@ Item {
             systemPrompt: persona + toolsHint,
             history: recent,
             prompt: promptText,
-            imagePath: imagePath || ""
+            imagePath: imagePath || "",
+            filePath: filePath || ""
         };
 
         root._streamBuffer = "";

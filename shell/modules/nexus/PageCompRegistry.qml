@@ -527,6 +527,17 @@ QtObject {
             }
 
             Page {
+                key: "radial"
+                label: qsTr("Радиальное меню")
+                icon: "donut_large"
+                section: qsTr("Tools")
+                status: qsTr("Редактор секторов, подменю и радиуса кольца")
+                description: qsTr("Визуальная настройка радиального меню (Meta+Alt+Space): добавление команд, ссылок и подменю")
+                keywords: ["radial", "menu", "kando", "pie", "wheel", "радиальное", "меню", "кольцо"]
+                component: Qt.resolvedUrl("pages/RadialMenuPage.qml").toString()
+            }
+
+            Page {
                 key: "ai"
                 label: qsTr("Компаньон и ИИ")
                 icon: "auto_awesome"

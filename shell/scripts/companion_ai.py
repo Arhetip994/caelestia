@@ -478,13 +478,14 @@ def main():
     history = cfg.get("history") or []
     prompt = (cfg.get("prompt") or "").strip()
     image_path = (cfg.get("imagePath") or "").strip()
+    file_path = (cfg.get("filePath") or "").strip()
 
     if provider == "opencode":
         stream_opencode(
             model=model,
             system_prompt=system_prompt,
             prompt=prompt,
-            img_path=image_path,
+            img_path=image_path or file_path,
             session_id=(cfg.get("sessionId") or "").strip(),
             auto_approve=bool(cfg.get("autoApprove", True)),
             workdir=(cfg.get("workdir") or "").strip(),
@@ -494,6 +495,15 @@ def main():
     if not api_key:
         emit({"type": "error", "text": "API-ключ не указан. Добавь его в Nexus → Компаньон и ИИ."})
         return
+
+    if file_path and os.path.isfile(file_path):
+        try:
+            with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read(12000)
+            fname = os.path.basename(file_path)
+            prompt = f"{prompt}\n\n--- Файл: {fname} ---\n{content}"
+        except Exception as e:
+            prompt = f"{prompt}\n\n(Не удалось прочитать файл {file_path}: {e})"
 
     img_mime, img_b64 = encode_image(image_path)
 
