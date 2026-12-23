@@ -51,11 +51,16 @@ def transcribe_whisper_cpp(wav_16k: str, lang: str) -> tuple[bool, str]:
     if not model:
         return False, "NO_MODEL"
     lang_short = lang.split("-")[0].lower() if lang else "ru"
-    cmd = [wbin, "-m", model, "-f", wav_16k, "-l", lang_short, "-nt", "-np"]
+    cmd = [wbin, "-m", model, "-f", wav_16k, "-l", lang_short, "-nt", "-np", "-nth", "0.6", "-t", "6"]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     text = " ".join(line.strip() for line in p.stdout.splitlines() if line.strip()).strip()
-    # Filter Whisper hallucination markers on silence
-    if not text or text in ("[BLANK_AUDIO]", "(музыка)", "[музыка]", "Субтитры сделал DimaTorzok"):
+    low = text.lower()
+    # Filter common Russian/English Whisper hallucination artifacts on pure silence
+    hallucinations = (
+        "[blank_audio]", "(музыка)", "[музыка]", "субтитры", "редактор субтитров",
+        "корректор а.", "продолжение следует", "спасибо за просмотр", "подписывайтесь на канал"
+    )
+    if not text or any(h in low for h in hallucinations):
         return True, ""
     return True, text
 
