@@ -964,14 +964,21 @@ Scope {
                                             }
                                             if (chip.modelData.id === "pomodoro") {
                                                 if (CompanionStore.pomodoroPhase !== "idle") {
-                                                    win.speechText = brain.executeAction("pomodoro_stop");
+                                                    const r1 = brain.executeAction("pomodoro_stop");
+                                                    win.speechText = r1;
+                                                    brain.speakText(r1);
                                                 } else {
-                                                    win.speechText = brain.executeAction("pomodoro:25");
+                                                    const r2 = brain.executeAction("pomodoro:25");
+                                                    win.speechText = r2;
+                                                    brain.speakText(r2);
                                                 }
                                                 return;
                                             }
                                             if (chip.modelData.id === "ball") {
+                                                const wasActive = win.ballActive;
                                                 win.toggleBallGame();
+                                                if (!wasActive)
+                                                    brain.speakText(qsTr("Лови мячик! Кидай мышкой, я поймаю!"));
                                                 return;
                                             }
                                         }

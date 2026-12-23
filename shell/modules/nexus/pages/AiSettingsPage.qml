@@ -346,6 +346,22 @@ PageBase {
             }
         }
 
+        RowButton {
+            Layout.fillWidth: true
+            visible: CompanionStore.ttsEnabled
+            icon: "volume_up"
+            text: qsTr("Проверить голос")
+            subtext: qsTr("Озвучить тестовую фразу прямо сейчас")
+            onClicked: {
+                Quickshell.execDetached([
+                    "python3",
+                    Quickshell.shellPath("scripts/companion_tts.py"),
+                    qsTr("Привет! Я %1, мой голос работает отлично.").arg(CompanionStore.petName),
+                    CompanionStore.ttsVoice || "ru-RU-DmitryNeural"
+                ]);
+            }
+        }
+
         ToggleRow {
             Layout.fillWidth: true
             text: qsTr("Реакция на музыку")
