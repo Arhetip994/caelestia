@@ -320,6 +320,34 @@ PageBase {
 
         ToggleRow {
             Layout.fillWidth: true
+            text: qsTr("Озвучивать ответы голосом (TTS)")
+            subtext: qsTr("Живой нейроголос (edge-tts) — компаньон отвечает вслух")
+            enabled: CompanionStore.enabled
+            checked: CompanionStore.ttsEnabled
+            onToggled: {
+                CompanionStore.ttsEnabled = checked;
+                CompanionStore.save();
+            }
+        }
+
+        RowButton {
+            Layout.fillWidth: true
+            visible: CompanionStore.ttsEnabled
+            icon: "record_voice_over"
+            text: qsTr("Голос озвучки")
+            subtext: CompanionStore.ttsVoice === "ru-RU-SvetlanaNeural"
+                ? qsTr("Светлана (женский, мягкий) — нажми, чтобы сменить")
+                : qsTr("Дмитрий (мужской, спокойный) — нажми, чтобы сменить")
+            onClicked: {
+                CompanionStore.ttsVoice = CompanionStore.ttsVoice === "ru-RU-SvetlanaNeural"
+                    ? "ru-RU-DmitryNeural"
+                    : "ru-RU-SvetlanaNeural";
+                CompanionStore.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
             text: qsTr("Реакция на музыку")
             subtext: qsTr("Пульсирует и качает в такт басу из активного плеера")
             enabled: CompanionStore.enabled

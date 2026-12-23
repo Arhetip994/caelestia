@@ -78,10 +78,12 @@ Singleton {
     property int pomodoroBreakMinutes: 5
     property int pomodoroCompletedSessions: 0
 
-    // Voice Push-to-Talk state
+    // Voice Push-to-Talk & TTS state
     property string voiceLang: "ru-RU"
     property string whisperApiKey: ""
     property string whisperEndpoint: ""
+    property bool ttsEnabled: true
+    property string ttsVoice: "ru-RU-DmitryNeural" // "ru-RU-DmitryNeural" | "ru-RU-SvetlanaNeural"
 
     signal pomodoroPhaseFinished(string finishedPhase, int completedSessions)
 
@@ -395,6 +397,8 @@ Singleton {
             reactToCpu: root.reactToCpu,
             autonomousReactions: root.autonomousReactions,
             roamingEnabled: root.roamingEnabled,
+            ttsEnabled: root.ttsEnabled,
+            ttsVoice: root.ttsVoice,
             hideInFullscreen: root.hideInFullscreen,
             hideInGameMode: root.hideInGameMode,
             aiProvider: root.aiProvider,
@@ -457,6 +461,10 @@ Singleton {
                         root.autonomousReactions = data.autonomousReactions;
                     if (typeof data.roamingEnabled === "boolean")
                         root.roamingEnabled = data.roamingEnabled;
+                    if (typeof data.ttsEnabled === "boolean")
+                        root.ttsEnabled = data.ttsEnabled;
+                    if (typeof data.ttsVoice === "string" && data.ttsVoice.length > 0)
+                        root.ttsVoice = data.ttsVoice;
                     if (typeof data.hideInFullscreen === "boolean")
                         root.hideInFullscreen = data.hideInFullscreen;
                     if (typeof data.hideInGameMode === "boolean")

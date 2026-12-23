@@ -29,11 +29,60 @@ Item {
     readonly property var effectiveRegionSelector: regionSelector ?? ShellState.shellRoot?.regionSelector ?? null
     readonly property string backendScriptPath: Quickshell.shellPath("scripts/companion_ai.py")
     readonly property string voiceScriptPath: Quickshell.shellPath("scripts/companion_voice.py")
+    readonly property string ttsScriptPath: Quickshell.shellPath("scripts/companion_tts.py")
     readonly property string voiceWavPath: "/tmp/qs-companion-voice.wav"
 
     signal replied(string text)
     signal streamUpdated(string text)
     signal moodRequested(string mood)
+    signal ballRequested()
+
+    function speakText(text: string): void {
+        if (!CompanionStore.ttsEnabled || !text)
+            return;
+        const clean = String(text).trim();
+        if (!clean)
+            return;
+        Quickshell.execDetached(["python3", root.ttsScriptPath, clean, CompanionStore.ttsVoice || "ru-RU-DmitryNeural"]);
+    }
+
+    function explainSelectedText(): void {
+        if (busy || explainProc.running)
+            return;
+        explainProc.clipText = "";
+        explainProc.running = true;
+    }
+
+    Process {
+        id: explainProc
+
+        property string clipText: ""
+
+        command: ["bash", "-c", "wl-paste --primary 2>/dev/null || wl-paste 2>/dev/null || true"]
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: chunk => { explainProc.clipText += chunk; }
+        }
+        onRunningChanged: {
+            if (!running) {
+                const t = explainProc.clipText.trim().slice(0, 1400);
+                explainProc.clipText = "";
+                if (!t) {
+                    root.emitLocalReply(qsTr("Выдели сначала слово, фразу или ошибку — я сразу переведу или объясню!"));
+                    return;
+                }
+                if (!CompanionStore.aiReady) {
+                    root.emitLocalReply(qsTr("Выделено: «%1». Подключи ИИ для перевода/объяснения.").arg(t.slice(0, 90)));
+                    return;
+                }
+                CompanionStore.pushMessage("user", "🔎 " + t.slice(0, 120), null);
+                root.askLlm(
+                    "Пользователь выделил этот фрагмент на экране. Если это иностранный текст — дай точный перевод на русский. Если это код, термин или текст ошибки — кратко (2-3 предложения) объясни суть и как исправить:\n\n" + t,
+                    ""
+                );
+            }
+        }
+    }
 
     function toggleVoice(): void {
         if (transcribing || busy)
@@ -303,6 +352,11 @@ Item {
             moodRequested("normal");
             return qsTr("Помодоро остановлен.");
         }
+        if (act === "ball" || act === "playball") {
+            ballRequested();
+            moodRequested("excited");
+            return qsTr("Лови мячик! Кидай мышкой — я поймаю! 🎾");
+        }
         return "";
     }
 
@@ -310,6 +364,7 @@ Item {
         CompanionStore.pushMessage("assistant", text, null);
         root.streamingPreview = text;
         replied(text);
+        speakText(text);
     }
 
     function submitPrompt(rawInput: string): void {
@@ -392,6 +447,10 @@ Item {
             emitLocalReply(executeAction("pomodoro_stop"));
             return;
         }
+        if (low === "/ball" || low === "мяч" || low === "мячик" || low.includes("поиграем")) {
+            emitLocalReply(executeAction("ball"));
+            return;
+        }
 
         if (CompanionStore.aiReady) {
             // Auto-trigger Vision if user asks to look at the screen
@@ -467,7 +526,7 @@ Item {
             " [ACTION:volume:50] (громкость 0-100), [ACTION:mute] (выкл/вкл звук), [ACTION:timer:10] (таймер на N мин)," +
             " [ACTION:dnd:on] или [ACTION:dnd:off] (не беспокоить), [ACTION:open:konsole] (открыть приложение)," +
             " [ACTION:close:firefox] (закрыть приложение), [ACTION:find:имя] (найти файл)," +
-            " [ACTION:walk] (погулять по столу), [ACTION:stay] (остановиться), [ACTION:dance] (станцевать), [ACTION:love] (обрадоваться с сердечками), [ACTION:sleep] (подремать), [ACTION:pomodoro:25] (запустить фокус-таймер Помодоро на N мин), [ACTION:pomodoro_stop] (остановить Помодоро)." +
+            " [ACTION:walk] (погулять по столу), [ACTION:stay] (остановиться), [ACTION:dance] (станцевать), [ACTION:love] (обрадоваться с сердечками), [ACTION:sleep] (подремать), [ACTION:ball] (поиграть с мячиком на экране), [ACTION:pomodoro:25] (запустить фокус-таймер Помодоро на N мин), [ACTION:pomodoro_stop] (остановить Помодоро)." +
             " Если для решения задачи лучше выполнить команду в терминале Linux, НЕ выдумывай её вывод — вместо этого добавь в конец тег [CMD:точная_команда], и пользователь сможет запустить её одной кнопкой подтверждения.";
 
         const recent = CompanionStore.chatHistory.slice(-9, -1).map(m => ({
@@ -671,6 +730,7 @@ Item {
                 root.streamingPreview = answer;
                 root.moodRequested("happy");
                 root.replied(answer);
+                root.speakText(answer);
             }
         }
     }

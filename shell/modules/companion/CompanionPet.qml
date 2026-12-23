@@ -94,6 +94,16 @@ Scope {
                     petLoader.item.showQuickToast(qsTr("🍅 Фокус на %1 мин!").arg(m), "focus");
             }
         }
+
+        function ball(): void {
+            if (petLoader.item)
+                petLoader.item.toggleBallGame();
+        }
+
+        function explain(): void {
+            if (petLoader.item)
+                petLoader.item.flyToCursorAndExplain();
+        }
     }
 
     CustomShortcut {
@@ -102,6 +112,15 @@ Scope {
         onPressed: {
             if (petLoader.item)
                 petLoader.item.toggleVoiceFromOutside();
+        }
+    }
+
+    CustomShortcut {
+        name: "companionExplain"
+        description: qsTr("Fly Companion to cursor and translate or explain selected text")
+        onPressed: {
+            if (petLoader.item)
+                petLoader.item.flyToCursorAndExplain();
         }
     }
 
@@ -258,6 +277,142 @@ Scope {
                 property double lastCpuToastMs: 0
                 property string lastSeenNotifId: ""
                 property bool fileDragHover: false
+
+                // Interactive physics Ball Game state
+                property bool ballActive: false
+                property bool ballDragging: false
+                property real ballX: 300
+                property real ballY: 300
+                property real ballVx: 10
+                property real ballVy: -12
+                property int ballCatches: 0
+                property int ballCooldownTicks: 0
+                property real ballLastDragX: 0
+                property real ballLastDragY: 0
+
+                function toggleBallGame(): void {
+                    if (ballActive) {
+                        ballActive = false;
+                        ballDragging = false;
+                        win.walking = false;
+                        win.facingDir = 0;
+                        return;
+                    }
+                    win.panelOpen = false;
+                    win.stopWalking();
+                    ballCatches = 0;
+                    ballCooldownTicks = 18;
+                    ballX = Math.max(40, Math.min(win.width - 80, avatarHitBox.x - 140));
+                    ballY = Math.max(80, Math.min(win.height - 140, avatarHitBox.y - 120));
+                    ballVx = (avatarHitBox.x > win.width * 0.5 ? -11 : 11);
+                    ballVy = -13;
+                    ballActive = true;
+                    win.showQuickToast(qsTr("Кидай мячик мышкой — я поймаю! 🎾"), "excited");
+                }
+
+                function flyToCursorAndExplain(): void {
+                    wakeUp();
+                    stopWalking();
+                    ballActive = false;
+                    // Glide smoothly near current cursor (or center-right fallback)
+                    let cx = win.width * 0.55;
+                    let cy = win.height * 0.45;
+                    try {
+                        const cp = Kwin.cursorPos();
+                        if (cp && (cp.x > 0 || cp.y > 0)) {
+                            const sx = win.screen?.x ?? 0;
+                            const sy = win.screen?.y ?? 0;
+                            cx = cp.x - sx + 24;
+                            cy = cp.y - sy + 20;
+                        }
+                    } catch (e) {}
+
+                    const maxX = Math.max(16, win.width - avatarHitBox.width - 16);
+                    const maxY = Math.max(16, win.height - avatarHitBox.height - 16);
+                    const tx = Math.max(16, Math.min(maxX, Math.round(cx)));
+                    const ty = Math.max(16, Math.min(maxY, Math.round(cy)));
+
+                    win.facingDir = tx >= avatarHitBox.x ? 1.0 : -1.0;
+                    win.walking = true;
+                    walkXAnim.to = tx;
+                    walkXAnim.duration = 420;
+                    walkYAnim.to = ty;
+                    walkYAnim.duration = 420;
+                    walkAnim.restart();
+
+                    win.toastVisible = false;
+                    win.panelOpen = true;
+                    win.currentMood = "curious";
+                    win.speechText = qsTr("Подлетел! Читаю выделенное...");
+                    brain.explainSelectedText();
+                }
+
+                // 60 FPS Ball physics + Pet chase loop (runs ONLY while ballActive)
+                Timer {
+                    id: ballPhysicsTimer
+                    interval: 16
+                    repeat: true
+                    running: win.visible && win.ballActive
+                    onTriggered: {
+                        const bw = ballItem.width;
+                        const bh = ballItem.height;
+                        const maxBX = Math.max(bw, win.width - bw - 8);
+                        const maxBY = Math.max(bh, win.height - bh - 44);
+
+                        if (!win.ballDragging) {
+                            win.ballVy += 0.55; // gravity
+                            win.ballX += win.ballVx;
+                            win.ballY += win.ballVy;
+
+                            if (win.ballX < 8) {
+                                win.ballX = 8;
+                                win.ballVx = Math.abs(win.ballVx) * 0.82;
+                            } else if (win.ballX > maxBX) {
+                                win.ballX = maxBX;
+                                win.ballVx = -Math.abs(win.ballVx) * 0.82;
+                            }
+                            if (win.ballY < 8) {
+                                win.ballY = 8;
+                                win.ballVy = Math.abs(win.ballVy) * 0.82;
+                            } else if (win.ballY > maxBY) {
+                                win.ballY = maxBY;
+                                win.ballVy = -Math.abs(win.ballVy) * 0.76;
+                                win.ballVx *= 0.96;
+                                if (Math.abs(win.ballVy) < 1.2)
+                                    win.ballVy = 0;
+                            }
+                        }
+
+                        if (win.ballCooldownTicks > 0)
+                            win.ballCooldownTicks--;
+
+                        // Mini-Antigravity chases the ball!
+                        if (!win.dragging) {
+                            const petCx = avatarHitBox.x + avatarHitBox.width * 0.5;
+                            const petCy = avatarHitBox.y + avatarHitBox.height * 0.5;
+                            const ballCx = win.ballX + bw * 0.5;
+                            const ballCy = win.ballY + bh * 0.5;
+                            const dx = ballCx - petCx;
+                            const dy = ballCy - petCy;
+                            const dist = Math.hypot(dx, dy);
+
+                            if (dist > 28) {
+                                const step = Math.min(dist, 9.5);
+                                avatarHitBox.x = Math.max(8, Math.min(win.width - avatarHitBox.width - 8, avatarHitBox.x + (dx / dist) * step));
+                                avatarHitBox.y = Math.max(8, Math.min(win.height - avatarHitBox.height - 8, avatarHitBox.y + (dy / dist) * step));
+                                win.facingDir = dx >= 0 ? 1.0 : -1.0;
+                                win.walking = true;
+                            } else if (!win.ballDragging && win.ballCooldownTicks === 0) {
+                                // Caught the ball! Bounce it playfully back into the air!
+                                win.ballCatches++;
+                                win.ballCooldownTicks = 45;
+                                win.ballVx = (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 8);
+                                win.ballVy = -(13 + Math.random() * 6);
+                                win.showQuickToast(qsTr("Поймал! (#%1) Кидай ещё! 🎾").arg(win.ballCatches), "love");
+                            }
+                        }
+                    }
+                }
 
                 function wakeUp(): void {
                     if (currentMood === "sleepy")
@@ -426,6 +581,7 @@ Scope {
                         win.speechText = text;
                         avatar.triggerJoy();
                     }
+                    onBallRequested: win.toggleBallGame()
                 }
 
                 Timer {
@@ -455,11 +611,86 @@ Scope {
 
                 // Click-through everywhere except the avatar and open bubble/toast (and full screen only while actively dragging)
                 mask: Region {
-                    Region { item: win.dragging ? dragCatcher : null }
+                    Region { item: (win.dragging || win.ballDragging) ? dragCatcher : null }
                     Region { item: avatarHitBox }
+                    Region { item: ballItem.visible ? ballItem : null }
                     Region { item: pomodoroBadge.visible ? pomodoroBadge : null }
                     Region { item: speechCard.visible ? speechCard : null }
                     Region { item: miniToast.visible ? miniToast : null }
+                }
+
+                // Glowing Interactive Energy Ball (grab & throw with mouse, right-click to put away)
+                Item {
+                    id: ballItem
+
+                    visible: win.ballActive
+                    x: Math.round(win.ballX)
+                    y: Math.round(win.ballY)
+                    width: Math.round(34 * win.uiScale)
+                    height: width
+                    z: 20
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "#fde047" }
+                            GradientStop { position: 0.55; color: "#fb923c" }
+                            GradientStop { position: 1.0; color: "#ec4899" }
+                        }
+                        border.width: 2
+                        border.color: "#ffffff"
+
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: "✦"
+                            color: "#ffffff"
+                            font.pixelSize: Math.round(14 * win.uiScale)
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        id: ballMa
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: win.ballDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                        onPressed: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                win.toggleBallGame();
+                                return;
+                            }
+                            const pt = ballMa.mapToItem(win.contentItem, mouse.x, mouse.y);
+                            win.ballDragging = true;
+                            win.ballVx = 0;
+                            win.ballVy = 0;
+                            win.ballLastDragX = pt.x;
+                            win.ballLastDragY = pt.y;
+                        }
+
+                        onPositionChanged: mouse => {
+                            if (win.ballDragging) {
+                                const pt = ballMa.mapToItem(win.contentItem, mouse.x, mouse.y);
+                                const dvx = pt.x - win.ballLastDragX;
+                                const dvy = pt.y - win.ballLastDragY;
+                                win.ballX = Math.max(8, Math.min(win.width - ballItem.width - 8, pt.x - ballItem.width * 0.5));
+                                win.ballY = Math.max(8, Math.min(win.height - ballItem.height - 8, pt.y - ballItem.height * 0.5));
+                                win.ballVx = Math.max(-28, Math.min(28, dvx * 1.15));
+                                win.ballVy = Math.max(-28, Math.min(28, dvy * 1.15));
+                                win.ballLastDragX = pt.x;
+                                win.ballLastDragY = pt.y;
+                            }
+                        }
+
+                        onReleased: mouse => {
+                            if (mouse.button === Qt.LeftButton) {
+                                win.ballDragging = false;
+                                win.ballCooldownTicks = 15;
+                            }
+                        }
+                    }
                 }
 
                 // Floating compact Pomodoro countdown badge under the pet while Focus/Break is running
@@ -677,7 +908,7 @@ Scope {
                                     { id: "vision", icon: "visibility", label: "Экран" },
                                     { id: "voice", icon: brain.listening ? "stop_circle" : "mic", label: brain.listening ? "Стоп" : "Голос" },
                                     { id: "pomodoro", icon: "timer", label: CompanionStore.pomodoroPhase === "idle" ? "Фокус" : "Стоп" },
-                                    { id: "walk", icon: "directions_walk", label: "Гулять" }
+                                    { id: "ball", icon: "sports_tennis", label: win.ballActive ? "Убрать" : "Мячик" }
                                 ]
 
                                 delegate: Rectangle {
@@ -739,10 +970,8 @@ Scope {
                                                 }
                                                 return;
                                             }
-                                            if (chip.modelData.id === "walk") {
-                                                win.panelOpen = false;
-                                                win.triggerWalkNow();
-                                                win.showQuickToast(qsTr("Пошёл гулять! 🐾"), "excited");
+                                            if (chip.modelData.id === "ball") {
+                                                win.toggleBallGame();
                                                 return;
                                             }
                                         }

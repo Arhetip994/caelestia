@@ -80,7 +80,9 @@ Scope {
                 readonly property real downloadHideThreshold: 2.5 * 1024 * 1024 // 2.5 MB/s
                 property int downloadHighTicks: 0
                 property bool downloadActive: false
-                readonly property bool showSideBubble: panelMode === "pill" && (hasTimer || isRecording || hasShelf || downloadActive || isDimmed)
+                property var steamDownload: ({ active: false, name: "", percent: 0, downloaded: 0, total: 0 })
+                readonly property bool hasSteamDownload: Boolean(steamDownload && steamDownload.active)
+                readonly property bool showSideBubble: panelMode === "pill" && (hasTimer || isRecording || hasShelf || hasSteamDownload || downloadActive || isDimmed)
 
                 readonly property color obsidianBg: Qt.rgba(0.025, 0.028, 0.036, 0.95)
                 readonly property color accentColor: {
@@ -212,6 +214,59 @@ Scope {
                         if (win.downloadBps < win.downloadHideThreshold)
                             win.downloadActive = false;
                     }
+                }
+
+                // Local Steam download tracker (~2ms Python check; 4s while active, 15s while idle)
+                Timer {
+                    interval: (win.downloadActive || win.hasSteamDownload) ? 4000 : 15000
+                    repeat: true
+                    running: win.visible
+                    triggeredOnStart: true
+                    onTriggered: {
+                        if (!steamPollProc.running) {
+                            steamPollProc.collected = "";
+                            steamPollProc.running = true;
+                        }
+                    }
+                }
+
+                Process {
+                    id: steamPollProc
+
+                    property string collected: ""
+
+                    command: ["python3", Quickshell.shellPath("scripts/steam_downloads.py")]
+                    stdout: SplitParser {
+                        onRead: line => { steamPollProc.collected += line; }
+                    }
+                    onRunningChanged: {
+                        if (!running) {
+                            const raw = (steamPollProc.collected || "").trim();
+                            steamPollProc.collected = "";
+                            if (!raw)
+                                return;
+                            try {
+                                const parsed = JSON.parse(raw);
+                                win.steamDownload = parsed;
+                                if (!parsed.active && win.panelMode === "steam")
+                                    win.panelMode = "pill";
+                            } catch (e) {}
+                        }
+                    }
+                }
+
+                function formatSteamEta(): string {
+                    if (!win.hasSteamDownload || win.downloadBps < 100000)
+                        return "";
+                    const rem = Math.max(0, (win.steamDownload.total || 0) - (win.steamDownload.downloaded || 0));
+                    const secs = Math.round(rem / win.downloadBps);
+                    if (secs < 60)
+                        return secs + " с";
+                    const mins = Math.floor(secs / 60);
+                    if (mins < 60)
+                        return mins + " мин";
+                    const hrs = Math.floor(mins / 60);
+                    return hrs + " ч " + (mins % 60) + " мин";
                 }
 
                 Timer {
@@ -466,6 +521,8 @@ Scope {
                             return Math.round(396 * win.uiScale);
                         if (win.panelMode === "qr")
                             return Math.round(420 * win.uiScale);
+                        if (win.panelMode === "steam")
+                            return Math.round(410 * win.uiScale);
                         if (win.panelMode === "mixer")
                             return Math.round(360 * win.uiScale);
                         if (win.panelMode === "shelf")
@@ -492,6 +549,8 @@ Scope {
                             return Math.round(112 * win.uiScale);
                         if (win.panelMode === "qr")
                             return Math.round(138 * win.uiScale);
+                        if (win.panelMode === "steam")
+                            return Math.round(118 * win.uiScale);
                         if (win.panelMode === "mixer")
                             return Math.round(Math.min(370, (Audio.sinks.length > 1 ? 186 : 150) + Math.max(1, Audio.appStreams.length) * 50) * win.uiScale);
                         if (win.panelMode === "shelf")
@@ -2142,6 +2201,113 @@ Scope {
                             }
                         }
                     }
+
+                    // ---------------------------------------------------------
+                    // MODE 9: STEAM DOWNLOAD PROGRESS CARD
+                    // ---------------------------------------------------------
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Math.round(16 * win.uiScale)
+                        anchors.rightMargin: Math.round(14 * win.uiScale)
+                        anchors.topMargin: Math.round(12 * win.uiScale)
+                        anchors.bottomMargin: Math.round(12 * win.uiScale)
+                        spacing: Math.round(8 * win.uiScale)
+                        opacity: win.panelMode === "steam" ? 1 : 0
+                        visible: opacity > 0.01
+
+                        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Math.round(10 * win.uiScale)
+
+                            Rectangle {
+                                Layout.preferredWidth: Math.round(38 * win.uiScale)
+                                Layout.preferredHeight: Layout.preferredWidth
+                                radius: Math.round(12 * win.uiScale)
+                                color: Qt.alpha(win.accentColor, 0.20)
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    text: "sports_esports"
+                                    color: win.accentColor
+                                    fontStyle: Tokens.font.icon.medium
+                                    fontScale: 0.95 * win.uiScale
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: qsTr("STEAM · ЗАГРУЗКА")
+                                    color: win.accentColor
+                                    font.pixelSize: Math.round(10 * win.uiScale)
+                                    font.weight: Font.Bold
+                                    font.letterSpacing: 0.9
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: win.steamDownload.name || "Steam"
+                                    color: "#ffffff"
+                                    font.pixelSize: Math.round(13.5 * win.uiScale)
+                                    font.weight: Font.Bold
+                                }
+                            }
+
+                            StyledText {
+                                text: (win.steamDownload.percent ?? 0).toFixed(1) + "%"
+                                color: win.accentColor
+                                font.pixelSize: Math.round(16 * win.uiScale)
+                                font.weight: Font.Bold
+                            }
+                        }
+
+                        // Progress bar
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.round(7 * win.uiScale)
+                            radius: height / 2
+                            color: Qt.rgba(1, 1, 1, 0.12)
+
+                            Rectangle {
+                                width: parent.width * Math.max(0, Math.min(1, (win.steamDownload.percent ?? 0) / 100.0))
+                                height: parent.height
+                                radius: height / 2
+                                color: win.accentColor
+                                Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: Units.formatBytes(win.steamDownload.downloaded || 0, false) + " / " + Units.formatBytes(win.steamDownload.total || 0, false)
+                                color: Qt.rgba(1, 1, 1, 0.70)
+                                font.pixelSize: Math.round(11 * win.uiScale)
+                            }
+
+                            StyledText {
+                                text: {
+                                    const spd = win.downloadBps > 50000 ? Units.formatBytes(win.downloadBps, true) : "";
+                                    const eta = win.formatSteamEta();
+                                    if (spd && eta)
+                                        return spd + "  ·  ~" + eta;
+                                    return spd || eta;
+                                }
+                                color: Qt.rgba(1, 1, 1, 0.85)
+                                font.pixelSize: Math.round(11 * win.uiScale)
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
                 }
 
                 // =============================================================
@@ -2229,9 +2395,38 @@ Scope {
                             }
                         }
 
-                        // Active download speed badge (auto-appears >= 2 MB/s)
+                        // Active Steam game download badge (shows game name + %)
                         RowLayout {
-                            visible: win.downloadActive
+                            visible: win.hasSteamDownload
+                            spacing: Math.round(4 * win.uiScale)
+
+                            MaterialIcon {
+                                text: "downloading"
+                                color: win.accentColor
+                                fontStyle: Tokens.font.icon.small
+                                fontScale: 0.85 * win.uiScale
+                            }
+
+                            StyledText {
+                                Layout.maximumWidth: Math.round(115 * win.uiScale)
+                                elide: Text.ElideRight
+                                text: win.steamDownload.name || "Steam"
+                                color: "#ffffff"
+                                font.pixelSize: Math.round(11 * win.uiScale)
+                                font.weight: Font.Medium
+                            }
+
+                            StyledText {
+                                text: Math.round(win.steamDownload.percent ?? 0) + "%"
+                                color: win.accentColor
+                                font.pixelSize: Math.round(11.5 * win.uiScale)
+                                font.weight: Font.Bold
+                            }
+                        }
+
+                        // Generic download speed badge (only when Steam download isn't already showing)
+                        RowLayout {
+                            visible: win.downloadActive && !win.hasSteamDownload
                             spacing: Math.round(3 * win.uiScale)
 
                             MaterialIcon {
@@ -2274,7 +2469,9 @@ Scope {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (win.hasTimer)
+                            if (win.hasSteamDownload)
+                                win.panelMode = "steam";
+                            else if (win.hasTimer)
                                 win.panelMode = "timer";
                             else if (win.hasShelf)
                                 win.panelMode = "shelf";
