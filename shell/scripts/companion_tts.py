@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
-Reliable Russian/English TTS speaker for Antigravity Companion.
-1. Tries edge-tts (Microsoft Neural voices: Dmitry / Svetlana) with a fast 5s timeout.
-2. Automatically falls back to gTTS (Google TTS, ru) if edge-tts WebSocket drops (1006).
-Plays via mpv/ffplay and cancels any prior utterance so speech never overlaps.
+Fast, reliable Russian/English TTS speaker for Antigravity Companion.
+Uses gTTS (instant ~0.5s HTTPS synthesis, zero WebSocket 1006 hangs) with optional
+edge-tts fallback, playing natively through PipeWire (pw-play) or mpv.
 """
 
 import os
@@ -37,28 +36,29 @@ def find_venv_bin(name: str) -> str:
     return ""
 
 
-def play_audio(path: str) -> None:
+def play_audio(mp3_path: str) -> None:
+    wav_path = mp3_path + ".wav"
+    if shutil.which("pw-play") and shutil.which("ffmpeg"):
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", mp3_path, wav_path],
+                check=True,
+                timeout=10,
+            )
+            subprocess.run(["pw-play", wav_path], timeout=45)
+            return
+        except Exception:
+            pass
+        finally:
+            try:
+                if os.path.exists(wav_path):
+                    os.remove(wav_path)
+            except Exception:
+                pass
     if shutil.which("mpv"):
-        subprocess.run(["mpv", "--no-video", "--really-quiet", "--no-terminal", path], timeout=45)
+        subprocess.run(["mpv", "--no-video", "--really-quiet", "--no-terminal", mp3_path], timeout=45)
     elif shutil.which("ffplay"):
-        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", path], timeout=45)
-
-
-def synthesize_edge(text: str, voice: str, out_mp3: str) -> bool:
-    edge_bin = find_venv_bin("edge-tts")
-    if not edge_bin:
-        return False
-    try:
-        subprocess.run(
-            [edge_bin, "--voice", voice, "--text", text, "--write-media", out_mp3],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=6,
-        )
-        return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300
-    except Exception:
-        return False
+        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", mp3_path], timeout=45)
 
 
 def synthesize_gtts(text: str, out_mp3: str) -> bool:
@@ -73,7 +73,24 @@ def synthesize_gtts(text: str, out_mp3: str) -> bool:
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            timeout=12,
+            timeout=10,
+        )
+        return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300
+    except Exception:
+        return False
+
+
+def synthesize_edge(text: str, voice: str, out_mp3: str) -> bool:
+    edge_bin = find_venv_bin("edge-tts")
+    if not edge_bin:
+        return False
+    try:
+        subprocess.run(
+            [edge_bin, "--voice", voice, "--text", text, "--write-media", out_mp3],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
         )
         return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300
     except Exception:
@@ -88,14 +105,15 @@ def main():
     if not text:
         return
 
-    # Stop any currently playing companion TTS utterance
-    subprocess.run(["pkill", "-f", "qs-companion-tts.mp3"], stderr=subprocess.DEVNULL)
+    # Stop any previous utterance so speech never overlaps
+    subprocess.run(["pkill", "-f", "qs-companion-tts"], stderr=subprocess.DEVNULL)
 
     out_mp3 = os.path.join(tempfile.gettempdir(), "qs-companion-tts.mp3")
     try:
-        ok = synthesize_edge(text, voice, out_mp3)
+        # gTTS first: instant (~0.5s) and reliable without Microsoft 1006 WebSocket drops
+        ok = synthesize_gtts(text, out_mp3)
         if not ok:
-            ok = synthesize_gtts(text, out_mp3)
+            ok = synthesize_edge(text, voice, out_mp3)
         if ok:
             play_audio(out_mp3)
     finally:
