@@ -308,6 +308,18 @@ PageBase {
 
         ToggleRow {
             Layout.fillWidth: true
+            text: qsTr("Свободная прогулка по рабочему столу")
+            subtext: qsTr("Компаньон сам ходит вдоль нижнего края, осматривается, прыгает и парит")
+            enabled: CompanionStore.enabled
+            checked: CompanionStore.roamingEnabled
+            onToggled: {
+                CompanionStore.roamingEnabled = checked;
+                CompanionStore.save();
+            }
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
             text: qsTr("Реакция на музыку")
             subtext: qsTr("Пульсирует и качает в такт басу из активного плеера")
             enabled: CompanionStore.enabled

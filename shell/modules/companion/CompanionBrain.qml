@@ -173,6 +173,34 @@ Item {
             askVision(arg || qsTr("Посмотри на экран и кратко опиши, что там происходит или помоги с тем, что видишь."));
             return "";
         }
+        if (act === "walk") {
+            CompanionStore.roamingEnabled = true;
+            CompanionStore.save();
+            moodRequested("excited");
+            return qsTr("Пошёл гулять по рабочему столу! 🐾");
+        }
+        if (act === "stay") {
+            CompanionStore.roamingEnabled = false;
+            CompanionStore.save();
+            moodRequested("normal");
+            return qsTr("Хорошо, сижу на месте.");
+        }
+        if (act === "pet" || act === "love") {
+            moodRequested("love");
+            return qsTr("Мурр, спасибо! ♥");
+        }
+        if (act === "dance" || act === "excited") {
+            moodRequested("excited");
+            return qsTr("Погнали танцевать! ✦");
+        }
+        if (act === "sleep") {
+            moodRequested("sleepy");
+            return qsTr("Ладно, чуть-чуть подремлю... zZz");
+        }
+        if (act === "curious") {
+            moodRequested("curious");
+            return qsTr("Хмм, что тут у нас?");
+        }
         return "";
     }
 
@@ -234,6 +262,26 @@ Item {
             translateProc.running = true;
             return;
         }
+        if (low === "/walk" || low === "погуляй") {
+            emitLocalReply(executeAction("walk"));
+            return;
+        }
+        if (low === "/stay" || low === "стой") {
+            emitLocalReply(executeAction("stay"));
+            return;
+        }
+        if (low === "/pet" || low === "погладить") {
+            emitLocalReply(executeAction("pet"));
+            return;
+        }
+        if (low === "/dance" || low === "потанцуй") {
+            emitLocalReply(executeAction("dance"));
+            return;
+        }
+        if (low === "/sleep" || low === "поспи") {
+            emitLocalReply(executeAction("sleep"));
+            return;
+        }
 
         if (CompanionStore.aiReady) {
             // Auto-trigger Vision if user asks to look at the screen
@@ -288,7 +336,8 @@ Item {
             " [ACTION:gamemode] (игровой режим), [ACTION:stats] (CPU/RAM), [ACTION:model] (сменить облик)," +
             " [ACTION:volume:50] (громкость 0-100), [ACTION:mute] (выкл/вкл звук), [ACTION:timer:10] (таймер на N мин)," +
             " [ACTION:dnd:on] или [ACTION:dnd:off] (не беспокоить), [ACTION:open:konsole] (открыть приложение)," +
-            " [ACTION:close:firefox] (закрыть приложение), [ACTION:find:имя] (найти файл)." +
+            " [ACTION:close:firefox] (закрыть приложение), [ACTION:find:имя] (найти файл)," +
+            " [ACTION:walk] (погулять по столу), [ACTION:stay] (остановиться), [ACTION:dance] (станцевать), [ACTION:love] (обрадоваться с сердечками), [ACTION:sleep] (подремать)." +
             " Если для решения задачи лучше выполнить команду в терминале Linux, НЕ выдумывай её вывод — вместо этого добавь в конец тег [CMD:точная_команда], и пользователь сможет запустить её одной кнопкой подтверждения.";
 
         const recent = CompanionStore.chatHistory.slice(-9, -1).map(m => ({

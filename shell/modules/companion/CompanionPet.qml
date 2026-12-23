@@ -59,6 +59,22 @@ Scope {
             if (petLoader.item && text)
                 petLoader.item.showQuickToast(text, "happy");
         }
+
+        function roam(): void {
+            CompanionStore.roamingEnabled = !CompanionStore.roamingEnabled;
+            CompanionStore.save();
+            if (petLoader.item) {
+                if (CompanionStore.roamingEnabled)
+                    petLoader.item.triggerWalkNow();
+                else
+                    petLoader.item.stopWalking();
+            }
+        }
+
+        function emote(mood: string): void {
+            if (petLoader.item && mood)
+                petLoader.item.showQuickToast("", mood);
+        }
     }
 
     Loader {
@@ -92,12 +108,100 @@ Scope {
                 property bool panelOpen: false
                 property bool toastVisible: false
                 property string speechText: ""
-                property string currentMood: "normal" // "normal" | "happy" | "thinking" | "surprised" | "sleepy" | "music"
+                property string currentMood: "normal" // "normal" | "happy" | "love" | "excited" | "thinking" | "surprised" | "curious" | "sleepy" | "music" | "grumpy"
+                property bool walking: false
+                property real facingDir: 0.0
+                property int pokeCount: 0
+                property double lastPokeMs: 0
                 property bool dragging: false
                 property real dragAnchorX: 0
                 property real dragAnchorY: 0
                 property real dragAvatarStartX: 0
                 property real dragAvatarStartY: 0
+
+                function stopWalking(): void {
+                    walkAnim.stop();
+                    win.walking = false;
+                    win.facingDir = 0.0;
+                }
+
+                function triggerWalkNow(): void {
+                    if (win.dragging || win.panelOpen || win.width < 300 || win.height < 300)
+                        return;
+                    const minX = 28;
+                    const maxX = Math.max(minX + 40, win.width - avatarHitBox.width - 28);
+                    // Stay politely along the lower desktop zone so we never block center content
+                    const minY = Math.max(28, win.height - avatarHitBox.height - 170);
+                    const maxY = Math.max(minY + 10, win.height - avatarHitBox.height - 48);
+
+                    // Pick a target at least 140px away horizontally for a fun visible stroll
+                    let targetX = minX + Math.random() * (maxX - minX);
+                    if (Math.abs(targetX - avatarHitBox.x) < 140)
+                        targetX = (avatarHitBox.x > win.width * 0.5) ? (minX + Math.random() * 240) : (maxX - Math.random() * 240);
+                    const targetY = minY + Math.random() * (maxY - minY);
+
+                    const dist = Math.hypot(targetX - avatarHitBox.x, targetY - avatarHitBox.y);
+                    const dur = Math.max(1400, Math.min(5800, Math.round(dist * 7.5)));
+
+                    win.facingDir = targetX >= avatarHitBox.x ? 1.0 : -1.0;
+                    win.walking = true;
+                    win.wakeUp();
+                    walkXAnim.to = Math.round(targetX);
+                    walkXAnim.duration = dur;
+                    walkYAnim.to = Math.round(targetY);
+                    walkYAnim.duration = dur;
+                    walkAnim.restart();
+                }
+
+                ParallelAnimation {
+                    id: walkAnim
+
+                    NumberAnimation {
+                        id: walkXAnim
+                        target: avatarHitBox
+                        property: "x"
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        id: walkYAnim
+                        target: avatarHitBox
+                        property: "y"
+                        easing.type: Easing.InOutSine
+                    }
+                    onFinished: {
+                        win.walking = false;
+                        win.facingDir = 0.0;
+                        // Occasionally glance curiously after arriving
+                        if (Math.random() < 0.35 && !win.panelOpen) {
+                            win.currentMood = "curious";
+                            moodResetTimer.restart();
+                        }
+                    }
+                }
+
+                // Autonomous desktop behavior scheduler (strolls, curious peeks, joyful hops)
+                Timer {
+                    id: roamScheduler
+                    interval: 14000 + Math.round(Math.random() * 14000)
+                    repeat: true
+                    running: win.visible && CompanionStore.roamingEnabled && !win.dragging && !win.panelOpen && !win.walking && !brain.busy && win.currentMood !== "sleepy"
+                    onTriggered: {
+                        interval = 14000 + Math.round(Math.random() * 16000);
+                        if (avatarMa.containsMouse)
+                            return;
+                        const r = Math.random();
+                        if (r < 0.62) {
+                            win.triggerWalkNow();
+                        } else if (r < 0.80) {
+                            win.currentMood = "curious";
+                            moodResetTimer.restart();
+                        } else {
+                            win.currentMood = "excited";
+                            avatar.triggerJoy();
+                            moodResetTimer.restart();
+                        }
+                    }
+                }
 
                 // Autonomous reaction throttling
                 property string lastAnnouncedTrack: ""
@@ -113,12 +217,15 @@ Scope {
 
                 function showQuickToast(msg: string, moodHint): void {
                     wakeUp();
-                    speechText = msg;
-                    toastVisible = true;
+                    if (msg) {
+                        speechText = msg;
+                        toastVisible = true;
+                        toastHideTimer.restart();
+                    }
                     if (moodHint)
                         currentMood = moodHint;
-                    avatar.triggerJoy();
-                    toastHideTimer.restart();
+                    if (moodHint !== "grumpy" && moodHint !== "sleepy")
+                        avatar.triggerJoy();
                     moodResetTimer.restart();
                 }
 
@@ -221,7 +328,9 @@ Scope {
                     currentScreenName: win.screen?.name ?? ""
                     onMoodRequested: m => {
                         win.currentMood = m;
-                        if (m !== "thinking")
+                        if (m === "excited" && CompanionStore.roamingEnabled)
+                            win.triggerWalkNow();
+                        if (m !== "thinking" && m !== "sleepy")
                             moodResetTimer.restart();
                     }
                     onStreamUpdated: txt => {
@@ -429,7 +538,7 @@ Scope {
                             onLinkActivated: link => Qt.openUrlExternally(link)
                         }
 
-                        // Quick action chips (Vision / QR / Wall / CPU)
+                        // Quick action chips (Vision / QR / Walk / Pet)
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Math.round(6 * win.uiScale)
@@ -438,8 +547,8 @@ Scope {
                                 model: [
                                     { id: "vision", icon: "visibility", label: "Экран" },
                                     { id: "qr", icon: "qr_code_scanner", label: "QR" },
-                                    { id: "wall", icon: "wallpaper", label: "Обои" },
-                                    { id: "stats", icon: "monitoring", label: "CPU" }
+                                    { id: "walk", icon: "directions_walk", label: "Гулять" },
+                                    { id: "pet", icon: "favorite", label: "Погладить" }
                                 ]
 
                                 delegate: Rectangle {
@@ -480,6 +589,19 @@ Scope {
                                             if (chip.modelData.id === "vision") {
                                                 win.speechText = "";
                                                 brain.askVision(qsTr("Посмотри на мой экран и кратко опиши, что там происходит или помоги с тем, что видишь."));
+                                                return;
+                                            }
+                                            if (chip.modelData.id === "walk") {
+                                                win.panelOpen = false;
+                                                win.triggerWalkNow();
+                                                win.showQuickToast(qsTr("Пошёл гулять! 🐾"), "excited");
+                                                return;
+                                            }
+                                            if (chip.modelData.id === "pet") {
+                                                win.currentMood = "love";
+                                                avatar.triggerJoy();
+                                                moodResetTimer.restart();
+                                                win.speechText = qsTr("Мурр, приятно! ♥");
                                                 return;
                                             }
                                             const res = brain.executeAction(chip.modelData.id);
@@ -585,6 +707,8 @@ Scope {
                         anchors.centerIn: parent
                         modelId: CompanionStore.model
                         mood: brain.busy ? "thinking" : win.currentMood
+                        walking: win.walking
+                        facingDir: win.facingDir
                         playing: win.isPlaying
                         audioLevel: win.audioLevel
                         cpuLevel: win.cpuLevel
@@ -601,13 +725,14 @@ Scope {
 
                         anchors.fill: parent
                         hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: win.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
                         onEntered: win.wakeUp()
 
                         onPressed: mouse => {
                             win.wakeUp();
+                            win.stopWalking();
                             if (mouse.button === Qt.LeftButton) {
                                 const pt = avatarMa.mapToItem(win.contentItem, mouse.x, mouse.y);
                                 win.dragging = false;
@@ -615,6 +740,13 @@ Scope {
                                 win.dragAnchorY = pt.y;
                                 win.dragAvatarStartX = avatarHitBox.x;
                                 win.dragAvatarStartY = avatarHitBox.y;
+                            }
+                        }
+
+                        onDoubleClicked: mouse => {
+                            if (mouse.button === Qt.LeftButton) {
+                                win.panelOpen = false;
+                                win.showQuickToast(qsTr("Мурр, спасибо за поглаживание! ♥"), "love");
                             }
                         }
 
@@ -642,6 +774,20 @@ Scope {
                                     const mb = Math.max(8, Math.round(win.height - avatarHitBox.height - avatarHitBox.y));
                                     CompanionStore.setMargins(mr, mb);
                                 } else {
+                                    const now = Date.now();
+                                    if (now - win.lastPokeMs < 1100)
+                                        win.pokeCount++;
+                                    else
+                                        win.pokeCount = 1;
+                                    win.lastPokeMs = now;
+
+                                    if (win.pokeCount >= 5) {
+                                        win.pokeCount = 0;
+                                        win.panelOpen = false;
+                                        win.showQuickToast(qsTr("Эй, щекотно же! >.<"), "grumpy");
+                                        return;
+                                    }
+
                                     win.toastVisible = false;
                                     win.panelOpen = !win.panelOpen;
                                     if (win.panelOpen) {
@@ -652,6 +798,9 @@ Scope {
                             } else if (mouse.button === Qt.RightButton) {
                                 const label = CompanionStore.cycleModel();
                                 win.showQuickToast(qsTr("Облик: %1").arg(label), "happy");
+                            } else if (mouse.button === Qt.MiddleButton) {
+                                win.triggerWalkNow();
+                                win.showQuickToast(qsTr("Пошёл гулять! 🐾"), "excited");
                             }
                         }
                     }

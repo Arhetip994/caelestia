@@ -67,6 +67,7 @@ Singleton {
     property bool reactToAudio: true
     property bool reactToCpu: true
     property bool autonomousReactions: true
+    property bool roamingEnabled: true
     property bool hideInFullscreen: true
     property bool hideInGameMode: true
 
@@ -337,6 +338,7 @@ Singleton {
             reactToAudio: root.reactToAudio,
             reactToCpu: root.reactToCpu,
             autonomousReactions: root.autonomousReactions,
+            roamingEnabled: root.roamingEnabled,
             hideInFullscreen: root.hideInFullscreen,
             hideInGameMode: root.hideInGameMode,
             aiProvider: root.aiProvider,
@@ -397,6 +399,8 @@ Singleton {
                         root.reactToCpu = data.reactToCpu;
                     if (typeof data.autonomousReactions === "boolean")
                         root.autonomousReactions = data.autonomousReactions;
+                    if (typeof data.roamingEnabled === "boolean")
+                        root.roamingEnabled = data.roamingEnabled;
                     if (typeof data.hideInFullscreen === "boolean")
                         root.hideInFullscreen = data.hideInFullscreen;
                     if (typeof data.hideInGameMode === "boolean")

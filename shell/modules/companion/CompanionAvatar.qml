@@ -11,8 +11,10 @@ Item {
     id: root
 
     property string modelId: "antigravity"
-    property string mood: "normal" // "normal" | "happy" | "thinking" | "surprised" | "sleepy" | "music"
+    property string mood: "normal" // "normal" | "happy" | "love" | "excited" | "thinking" | "surprised" | "curious" | "sleepy" | "music" | "grumpy"
     property bool playing: false
+    property bool walking: false
+    property real facingDir: 0.0 // -1 left, 0 center, +1 right
     property real audioLevel: 0.0
     property real cpuLevel: 0.1
     property bool hovered: false
@@ -26,11 +28,11 @@ Item {
     readonly property string effectiveMood: {
         if (thinking || mood === "thinking")
             return "thinking";
+        if (mood === "love" || mood === "excited" || mood === "surprised" || mood === "curious" || mood === "grumpy")
+            return mood;
         if (happy || happyBurst > 0.35 || mood === "happy")
             return "happy";
-        if (mood === "surprised")
-            return "surprised";
-        if (mood === "sleepy" && !hovered && !playing)
+        if (mood === "sleepy" && !hovered && !playing && !walking)
             return "sleepy";
         if (playing || mood === "music")
             return "music";
@@ -44,20 +46,20 @@ Item {
     implicitWidth: Math.round(74 * uiScale)
     implicitHeight: Math.round(74 * uiScale)
 
-    // Smooth animation loop: 25 FPS when active/hovered/playing, ~10 FPS when calm idle, ~7 FPS when sleepy
+    // Smooth animation loop: 25 FPS when active/walking/hovered/playing, ~10 FPS when calm idle, ~7 FPS when sleepy
     Timer {
         interval: (root.effectiveMood === "sleepy")
             ? 145
-            : ((root.playing || root.hovered || root.happy || root.thinking || root.cpuLevel > 0.45) ? 40 : 95)
+            : ((root.walking || root.playing || root.hovered || root.happy || root.thinking || root.mood !== "normal" || root.cpuLevel > 0.45) ? 40 : 95)
         repeat: true
         running: root.visible
         onTriggered: {
             const speed = (root.effectiveMood === "sleepy")
                 ? 0.045
-                : (0.075 + (root.cpuLevel * 0.12) + (root.playing ? 0.06 : 0) + (root.effectiveMood === "thinking" ? 0.14 : 0));
+                : (0.075 + (root.walking ? 0.14 : 0) + (root.cpuLevel * 0.12) + (root.playing ? 0.06 : 0) + (root.effectiveMood === "thinking" || root.effectiveMood === "excited" ? 0.15 : 0));
             root.phase = (root.phase + speed) % (Math.PI * 200);
             if (root.happyBurst > 0)
-                root.happyBurst = Math.max(0, root.happyBurst - 0.05);
+                root.happyBurst = Math.max(0, root.happyBurst - 0.045);
             avatarCanvas.requestPaint();
         }
     }
@@ -108,19 +110,32 @@ Item {
 
             const s = root.uiScale;
             const cx = w * 0.5;
-            const floatY = Math.sin(root.phase * 1.1) * 3.0 * s - (root.happyBurst * 5.0 * s);
+            const walkHop = root.walking ? Math.abs(Math.sin(root.phase * 2.2)) * 5.2 * s : 0;
+            const excitedHop = (root.effectiveMood === "excited") ? Math.abs(Math.sin(root.phase * 2.5)) * 6.5 * s : 0;
+            const floatY = Math.sin(root.phase * 1.1) * 2.8 * s - (root.happyBurst * 5.0 * s) - walkHop - excitedHop;
             const bassKick = root.playing ? (root.audioLevel * 3.2 * s) : 0;
             const cy = h * 0.52 + floatY;
 
             // Soft ground shadow
             ctx.save();
-            const shadowRx = (17 - floatY * 0.45) * s;
+            const shadowRx = Math.max(8 * s, (17 - Math.abs(floatY) * 0.45) * s);
             const shadowRy = 4.2 * s;
             ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
             ctx.beginPath();
             ctx.ellipse(cx - shadowRx, h - 9.5 * s, shadowRx * 2, shadowRy * 2);
             ctx.fill();
             ctx.restore();
+
+            // Subtle body walk/curious tilt
+            ctx.save();
+            const bodyTilt = root.walking
+                ? Math.sin(root.phase * 2.2) * 0.11 + root.facingDir * 0.06
+                : (root.effectiveMood === "curious" ? 0.14 : 0);
+            if (Math.abs(bodyTilt) > 0.001) {
+                ctx.translate(cx, cy);
+                ctx.rotate(bodyTilt);
+                ctx.translate(-cx, -cy);
+            }
 
             if (root.modelId === "gemini") {
                 drawGeminiStar(ctx, cx, cy, s, bassKick);
@@ -131,9 +146,11 @@ Item {
             } else {
                 drawPlasmaOrb(ctx, cx, cy, s, bassKick);
             }
+            ctx.restore();
 
-            // Floating zZz indicator when in sleepy mood
-            if (root.effectiveMood === "sleepy") {
+            // Emotion overlays & floating particles
+            const em = root.effectiveMood;
+            if (em === "sleepy") {
                 ctx.save();
                 const zt = (root.phase * 0.35) % 1.0;
                 const zx = cx + 14 * s + zt * 6 * s;
@@ -145,22 +162,98 @@ Item {
                 ctx.font = `bold ${Math.round(8 * s)}px sans-serif`;
                 ctx.fillText("z", zx - 5 * s, zy + 5 * s);
                 ctx.restore();
+            } else if (em === "love") {
+                ctx.save();
+                for (let i = 0; i < 2; i++) {
+                    const ht = ((root.phase * 0.45 + i * 0.5) % 1.0);
+                    const hx = cx + (i === 0 ? -15 : 15) * s + Math.sin(ht * 6) * 2.5 * s;
+                    const hy = cy - 10 * s - ht * 18 * s;
+                    const ha = Math.sin(ht * Math.PI) * 0.95;
+                    ctx.fillStyle = `rgba(244, 114, 182, ${ha.toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(hx - 2.0 * s, hy, 2.3 * s, 0, Math.PI * 2);
+                    ctx.arc(hx + 2.0 * s, hy, 2.3 * s, 0, Math.PI * 2);
+                    ctx.moveTo(hx - 4.1 * s, hy + 0.8 * s);
+                    ctx.lineTo(hx, hy + 5.6 * s);
+                    ctx.lineTo(hx + 4.1 * s, hy + 0.8 * s);
+                    ctx.fill();
+                }
+                ctx.restore();
+            } else if (em === "music" && root.playing) {
+                ctx.save();
+                const nt = (root.phase * 0.4) % 1.0;
+                const nx = cx + 16 * s + Math.sin(nt * 5) * 3 * s;
+                const ny = cy - 10 * s - nt * 16 * s;
+                const na = Math.sin(nt * Math.PI) * 0.9;
+                ctx.fillStyle = `rgba(125, 211, 252, ${na.toFixed(2)})`;
+                ctx.font = `bold ${Math.round(12 * s)}px sans-serif`;
+                ctx.fillText("♪", nx, ny);
+                ctx.restore();
+            } else if (em === "surprised") {
+                ctx.save();
+                ctx.fillStyle = "#fbbf24";
+                ctx.font = `bold ${Math.round(13 * s)}px sans-serif`;
+                ctx.fillText("!", cx + 16 * s, cy - 16 * s - Math.abs(Math.sin(root.phase * 3)) * 2 * s);
+                ctx.restore();
+            } else if (em === "curious") {
+                ctx.save();
+                ctx.fillStyle = "#93c5fd";
+                ctx.font = `bold ${Math.round(12 * s)}px sans-serif`;
+                ctx.fillText("?", cx + 16 * s, cy - 15 * s);
+                ctx.restore();
+            } else if (em === "grumpy") {
+                ctx.save();
+                const st = (root.phase * 0.6) % 1.0;
+                const sa = Math.sin(st * Math.PI) * 0.85;
+                ctx.strokeStyle = `rgba(248, 113, 113, ${sa.toFixed(2)})`;
+                ctx.lineWidth = 1.6 * s;
+                const sx = cx + 15 * s;
+                const sy = cy - 16 * s - st * 6 * s;
+                ctx.beginPath();
+                ctx.moveTo(sx - 3 * s, sy);
+                ctx.lineTo(sx + 3 * s, sy);
+                ctx.moveTo(sx, sy - 3 * s);
+                ctx.lineTo(sx, sy + 3 * s);
+                ctx.stroke();
+                ctx.restore();
+            } else if (em === "thinking") {
+                ctx.save();
+                for (let d = 0; d < 3; d++) {
+                    const bounce = Math.sin(root.phase * 2.5 - d * 0.9) * 2.0 * s;
+                    ctx.fillStyle = "rgba(147, 197, 253, 0.9)";
+                    ctx.beginPath();
+                    ctx.arc(cx + (11 + d * 4.5) * s, cy - 18 * s + bounce, 1.6 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
             }
         }
 
         function drawEyes(ctx, cx, cy, s, eyeSpread, eyeY, lightEyes) {
-            const ox = root.lookX * 2.1 * s;
+            const lookBiasX = root.walking ? (root.facingDir * 0.85) : root.lookX;
+            const ox = lookBiasX * 2.2 * s;
             const oy = root.lookY * 1.6 * s;
             const fg = lightEyes ? "#ffffff" : "#0b1020";
             const m = root.effectiveMood;
 
             ctx.save();
+            // Rosy blush cheeks for happy / love / excited
+            if (m === "love" || m === "excited") {
+                ctx.fillStyle = "rgba(244, 114, 182, 0.55)";
+                ctx.beginPath();
+                ctx.ellipse(cx - eyeSpread - 3.6 * s, eyeY + 2.8 * s, 4.4 * s, 2.6 * s);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(cx + eyeSpread - 0.8 * s, eyeY + 2.8 * s, 4.4 * s, 2.6 * s);
+                ctx.fill();
+            }
+
             ctx.fillStyle = fg;
             ctx.strokeStyle = fg;
             ctx.lineCap = "round";
             ctx.lineWidth = Math.max(1.6, 2.0 * s);
 
-            if (m === "happy") {
+            if (m === "happy" || m === "love") {
                 // Happy ^ ^ eyes
                 for (let side = -1; side <= 1; side += 2) {
                     const ex = cx + side * eyeSpread + ox * 0.5;
@@ -168,6 +261,37 @@ Item {
                     ctx.arc(ex, eyeY + 1.5 * s, 3.0 * s, Math.PI * 1.15, Math.PI * 1.85);
                     ctx.stroke();
                 }
+            } else if (m === "excited") {
+                // Sparkling 4-point star eyes
+                for (let side = -1; side <= 1; side += 2) {
+                    const ex = cx + side * eyeSpread + ox * 0.4;
+                    const sr = 3.4 * s;
+                    ctx.beginPath();
+                    ctx.moveTo(ex, eyeY - sr);
+                    ctx.quadraticCurveTo(ex, eyeY, ex + sr, eyeY);
+                    ctx.quadraticCurveTo(ex, eyeY, ex, eyeY + sr);
+                    ctx.quadraticCurveTo(ex, eyeY, ex - sr, eyeY);
+                    ctx.quadraticCurveTo(ex, eyeY, ex, eyeY - sr);
+                    ctx.fill();
+                }
+            } else if (m === "grumpy") {
+                // Cute > < grumpy eyes
+                ctx.beginPath();
+                ctx.moveTo(cx - eyeSpread - 2.6 * s, eyeY - 2.0 * s);
+                ctx.lineTo(cx - eyeSpread + 2.2 * s, eyeY);
+                ctx.lineTo(cx - eyeSpread - 2.6 * s, eyeY + 2.0 * s);
+                ctx.moveTo(cx + eyeSpread + 2.6 * s, eyeY - 2.0 * s);
+                ctx.lineTo(cx + eyeSpread - 2.2 * s, eyeY);
+                ctx.lineTo(cx + eyeSpread + 2.6 * s, eyeY + 2.0 * s);
+                ctx.stroke();
+            } else if (m === "curious") {
+                // One wide eye, one slightly squinting eye
+                ctx.beginPath();
+                ctx.arc(cx - eyeSpread + ox, eyeY + oy, 3.1 * s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(cx + eyeSpread + ox - 2.2 * s, eyeY + oy - 1.6 * s, 4.4 * s, 3.2 * s);
+                ctx.fill();
             } else if (m === "sleepy") {
                 // Peaceful closed U U sleeping eyes
                 for (let side = -1; side <= 1; side += 2) {
