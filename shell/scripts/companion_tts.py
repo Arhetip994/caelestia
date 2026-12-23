@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Fast, reliable Russian/English TTS speaker for Antigravity Companion.
-Uses gTTS (instant ~0.5s HTTPS synthesis, zero WebSocket 1006 hangs) with optional
-edge-tts fallback, playing natively through PipeWire (pw-play) or mpv.
+Natural offline neural Russian TTS speaker for Antigravity Companion.
+1. Primary: Piper TTS (ONNX neural voices: ru_RU-dmitri-medium / ru_RU-irina-medium)
+   -> 100% offline, ~0.2s latency, direct WAV to PipeWire (pw-play), natural cadence.
+2. Fallback: gTTS (if Piper voice model is missing).
 """
 
 import os
@@ -36,38 +37,58 @@ def find_venv_bin(name: str) -> str:
     return ""
 
 
-def play_audio(mp3_path: str) -> None:
-    wav_path = mp3_path + ".wav"
-    if shutil.which("pw-play") and shutil.which("ffmpeg"):
-        try:
-            subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", mp3_path, wav_path],
-                check=True,
-                timeout=10,
-            )
-            subprocess.run(["pw-play", wav_path], timeout=45)
-            return
-        except Exception:
-            pass
-        finally:
-            try:
-                if os.path.exists(wav_path):
-                    os.remove(wav_path)
-            except Exception:
-                pass
-    if shutil.which("mpv"):
-        subprocess.run(["mpv", "--no-video", "--really-quiet", "--no-terminal", mp3_path], timeout=45)
+def play_wav(wav_path: str) -> None:
+    if shutil.which("pw-play"):
+        subprocess.run(["pw-play", wav_path], timeout=45)
+    elif shutil.which("mpv"):
+        subprocess.run(["mpv", "--no-video", "--really-quiet", "--no-terminal", wav_path], timeout=45)
     elif shutil.which("ffplay"):
-        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", mp3_path], timeout=45)
+        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", wav_path], timeout=45)
 
 
-def synthesize_gtts(text: str, out_mp3: str) -> bool:
-    py_bin = find_venv_bin("python") or sys.executable
+def synthesize_piper(text: str, voice: str, out_wav: str) -> bool:
+    piper_bin = find_venv_bin("piper")
+    if not piper_bin:
+        return False
+    voices_dir = os.path.expanduser("~/.local/share/piper-voices")
+    want_female = "svetlana" in voice.lower() or "irina" in voice.lower()
+    model_name = "ru_RU-irina-medium.onnx" if want_female else "ru_RU-dmitri-medium.onnx"
+    model_path = os.path.join(voices_dir, model_name)
+    if not os.path.isfile(model_path):
+        # Fallback to whichever model exists
+        for alt in ("ru_RU-irina-medium.onnx", "ru_RU-dmitri-medium.onnx"):
+            cand = os.path.join(voices_dir, alt)
+            if os.path.isfile(cand):
+                model_path = cand
+                break
+        else:
+            return False
     try:
-        code = (
-            "import sys; from gtts import gTTS; "
-            "gTTS(sys.argv[1], lang='ru').save(sys.argv[2])"
+        subprocess.run(
+            [
+                piper_bin,
+                "--model", model_path,
+                "--output_file", out_wav,
+                "--length_scale", "0.94",
+                "--sentence_silence", "0.18",
+            ],
+            input=text,
+            text=True,
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
         )
+        return os.path.isfile(out_wav) and os.path.getsize(out_wav) > 400
+    except Exception:
+        return False
+
+
+def synthesize_gtts_wav(text: str, out_wav: str) -> bool:
+    py_bin = find_venv_bin("python") or sys.executable
+    out_mp3 = out_wav + ".mp3"
+    try:
+        code = "import sys; from gtts import gTTS; gTTS(sys.argv[1], lang='ru').save(sys.argv[2])"
         subprocess.run(
             [py_bin, "-c", code, text, out_mp3],
             check=True,
@@ -75,26 +96,22 @@ def synthesize_gtts(text: str, out_mp3: str) -> bool:
             stderr=subprocess.DEVNULL,
             timeout=10,
         )
-        return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300
+        if shutil.which("ffmpeg"):
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", out_mp3, out_wav],
+                check=True,
+                timeout=10,
+            )
+            return os.path.isfile(out_wav) and os.path.getsize(out_wav) > 400
     except Exception:
-        return False
-
-
-def synthesize_edge(text: str, voice: str, out_mp3: str) -> bool:
-    edge_bin = find_venv_bin("edge-tts")
-    if not edge_bin:
-        return False
-    try:
-        subprocess.run(
-            [edge_bin, "--voice", voice, "--text", text, "--write-media", out_mp3],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-        )
-        return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300
-    except Exception:
-        return False
+        pass
+    finally:
+        try:
+            if os.path.exists(out_mp3):
+                os.remove(out_mp3)
+        except Exception:
+            pass
+    return False
 
 
 def main():
@@ -108,18 +125,17 @@ def main():
     # Stop any previous utterance so speech never overlaps
     subprocess.run(["pkill", "-f", "qs-companion-tts"], stderr=subprocess.DEVNULL)
 
-    out_mp3 = os.path.join(tempfile.gettempdir(), "qs-companion-tts.mp3")
+    out_wav = os.path.join(tempfile.gettempdir(), "qs-companion-tts.wav")
     try:
-        # gTTS first: instant (~0.5s) and reliable without Microsoft 1006 WebSocket drops
-        ok = synthesize_gtts(text, out_mp3)
+        ok = synthesize_piper(text, voice, out_wav)
         if not ok:
-            ok = synthesize_edge(text, voice, out_mp3)
+            ok = synthesize_gtts_wav(text, out_wav)
         if ok:
-            play_audio(out_mp3)
+            play_wav(out_wav)
     finally:
         try:
-            if os.path.exists(out_mp3):
-                os.remove(out_mp3)
+            if os.path.exists(out_wav):
+                os.remove(out_wav)
         except Exception:
             pass
 
