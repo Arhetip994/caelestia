@@ -397,9 +397,9 @@ Item {
             Repeater {
                 model: [
                     { id: "vision", icon: "visibility", label: qsTr("Экран") },
+                    { id: "pomodoro", icon: "timer", label: CompanionStore.pomodoroPhase === "idle" ? qsTr("Фокус 25м") : (qsTr("Стоп ") + CompanionStore.formatPomodoroTime()) },
                     { id: "qr", icon: "qr_code_scanner", label: qsTr("QR") },
                     { id: "translate", icon: "translate", label: qsTr("Перевод") },
-                    { id: "screenshot", icon: "screenshot_region", label: qsTr("Скрин") },
                     { id: "wall", icon: "wallpaper", label: qsTr("Обои") },
                     { id: "stats", icon: "monitoring", label: qsTr("Статус") }
                 ]
@@ -441,6 +441,16 @@ Item {
                         onClicked: {
                             if (qChip.modelData.id === "vision") {
                                 brain.askVision(qsTr("Посмотри на мой экран и кратко расскажи, что на нём, или помоги с тем, что видишь."));
+                                return;
+                            }
+                            if (qChip.modelData.id === "pomodoro") {
+                                const act = CompanionStore.pomodoroPhase === "idle" ? "pomodoro:25" : "pomodoro_stop";
+                                const resP = brain.executeAction(act);
+                                if (resP) {
+                                    CompanionStore.pushMessage("assistant", resP, null);
+                                    headerAvatar.triggerJoy();
+                                    Qt.callLater(() => chatList.positionViewAtEnd());
+                                }
                                 return;
                             }
                             if (qChip.modelData.id === "translate") {
@@ -706,6 +716,33 @@ Item {
                 anchors.leftMargin: 8
                 anchors.rightMargin: 6
                 spacing: Tokens.spacing.small
+
+                // Push-to-Talk Voice button right in the chat input bar
+                Rectangle {
+                    Layout.preferredWidth: 30
+                    Layout.preferredHeight: 30
+                    radius: Tokens.rounding.full
+                    color: brain.listening
+                        ? Qt.rgba(0.94, 0.27, 0.27, 0.35)
+                        : (micBtnMa.containsMouse ? Colours.tPalette.m3primaryContainer : "transparent")
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: brain.listening ? "stop_circle" : (brain.transcribing ? "hourglass_top" : "mic")
+                        color: brain.listening
+                            ? "#f87171"
+                            : (micBtnMa.containsMouse ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant)
+                        fontStyle: Tokens.font.icon.small
+                    }
+
+                    MouseArea {
+                        id: micBtnMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: brain.toggleVoice()
+                    }
+                }
 
                 // Vision quick button (attach screen to prompt)
                 Rectangle {

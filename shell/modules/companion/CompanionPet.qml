@@ -11,6 +11,7 @@ import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.components.controls
+import qs.components.misc
 import qs.services
 import qs.utils
 
@@ -74,6 +75,33 @@ Scope {
         function emote(mood: string): void {
             if (petLoader.item && mood)
                 petLoader.item.showQuickToast("", mood);
+        }
+
+        function voice(): void {
+            if (petLoader.item)
+                petLoader.item.toggleVoiceFromOutside();
+        }
+
+        function pomodoro(minutes: int): void {
+            if (CompanionStore.pomodoroPhase !== "idle") {
+                CompanionStore.stopPomodoro();
+                if (petLoader.item)
+                    petLoader.item.showQuickToast(qsTr("Помодоро остановлен"), "normal");
+            } else {
+                const m = (minutes && minutes > 0) ? minutes : 25;
+                CompanionStore.startPomodoro(m, 5);
+                if (petLoader.item)
+                    petLoader.item.showQuickToast(qsTr("🍅 Фокус на %1 мин!").arg(m), "focus");
+            }
+        }
+    }
+
+    CustomShortcut {
+        name: "companionVoice"
+        description: qsTr("Toggle voice input (Push-to-Talk) for Desktop Companion")
+        onPressed: {
+            if (petLoader.item)
+                petLoader.item.toggleVoiceFromOutside();
         }
     }
 
@@ -179,12 +207,32 @@ Scope {
                     }
                 }
 
-                // Autonomous desktop behavior scheduler (strolls, curious peeks, joyful hops)
+                // Pomodoro Buddy milestone celebrations (focus done -> walk + hearts break reminder!)
+                Connections {
+                    target: CompanionStore
+                    function onPomodoroPhaseFinished(finishedPhase, completedSessions): void {
+                        if (finishedPhase === "focus") {
+                            win.panelOpen = false;
+                            win.showQuickToast(
+                                qsTr("🎉 Фокус #%1 завершён! Перерыв %2 мин — разомнись и попей воды ♥")
+                                    .arg(completedSessions)
+                                    .arg(CompanionStore.pomodoroBreakMinutes),
+                                "love"
+                            );
+                            if (CompanionStore.roamingEnabled)
+                                win.triggerWalkNow();
+                        } else if (finishedPhase === "break") {
+                            win.showQuickToast(qsTr("⚡ Перерыв окончен! Готов к новому раунду фокуса?"), "excited");
+                        }
+                    }
+                }
+
+                // Autonomous desktop behavior scheduler (strolls, curious peeks, joyful hops; paused during Pomodoro focus)
                 Timer {
                     id: roamScheduler
                     interval: 14000 + Math.round(Math.random() * 14000)
                     repeat: true
-                    running: win.visible && CompanionStore.roamingEnabled && !win.dragging && !win.panelOpen && !win.walking && !brain.busy && win.currentMood !== "sleepy"
+                    running: win.visible && CompanionStore.roamingEnabled && CompanionStore.pomodoroPhase !== "focus" && !win.dragging && !win.panelOpen && !win.walking && !brain.busy && !brain.listening && win.currentMood !== "sleepy"
                     onTriggered: {
                         interval = 14000 + Math.round(Math.random() * 16000);
                         if (avatarMa.containsMouse)
@@ -215,6 +263,19 @@ Scope {
                     if (currentMood === "sleepy")
                         currentMood = "normal";
                     sleepTimer.restart();
+                }
+
+                function toggleVoiceFromOutside(): void {
+                    wakeUp();
+                    stopWalking();
+                    if (!brain.listening) {
+                        win.showQuickToast(qsTr("🎤 Слушаю... нажми ещё раз, чтобы отправить"), "listening");
+                    } else {
+                        win.toastVisible = false;
+                        win.panelOpen = true;
+                        win.speechText = qsTr("Распознаю речь...");
+                    }
+                    brain.toggleVoice();
                 }
 
                 function showQuickToast(msg: string, moodHint): void {
@@ -396,8 +457,51 @@ Scope {
                 mask: Region {
                     Region { item: win.dragging ? dragCatcher : null }
                     Region { item: avatarHitBox }
+                    Region { item: pomodoroBadge.visible ? pomodoroBadge : null }
                     Region { item: speechCard.visible ? speechCard : null }
                     Region { item: miniToast.visible ? miniToast : null }
+                }
+
+                // Floating compact Pomodoro countdown badge under the pet while Focus/Break is running
+                Rectangle {
+                    id: pomodoroBadge
+
+                    visible: CompanionStore.pomodoroPhase !== "idle" && !win.dragging
+                    x: Math.max(8, Math.min(win.width - width - 8, avatarHitBox.x + (avatarHitBox.width - width) / 2))
+                    y: Math.min(win.height - height - 4, avatarHitBox.y + avatarHitBox.height + 2)
+                    width: pomoRow.implicitWidth + 16
+                    height: Math.round(22 * win.uiScale)
+                    radius: height / 2
+                    color: Qt.rgba(0.04, 0.05, 0.075, 0.92)
+                    border.width: 1
+                    border.color: CompanionStore.pomodoroPhase === "focus" ? "#fde047" : "#4ade80"
+
+                    RowLayout {
+                        id: pomoRow
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        StyledText {
+                            text: CompanionStore.pomodoroPhase === "focus" ? "🎯" : "☕"
+                            font.pixelSize: Math.round(10 * win.uiScale)
+                        }
+
+                        StyledText {
+                            text: CompanionStore.formatPomodoroTime()
+                            color: "#ffffff"
+                            font.pixelSize: Math.round(11 * win.uiScale)
+                            font.weight: Font.Bold
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            CompanionStore.stopPomodoro();
+                            win.showQuickToast(qsTr("Помодоро остановлен"), "normal");
+                        }
+                    }
                 }
 
                 // Full-screen invisible drag catcher ONLY active while dragging (prevents losing pointer on fast flicks)
@@ -563,7 +667,7 @@ Scope {
                             onLinkActivated: link => Qt.openUrlExternally(link)
                         }
 
-                        // Quick action chips (Vision / QR / Walk / Pet)
+                        // Quick action chips (Vision / Voice / Pomodoro / Walk)
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Math.round(6 * win.uiScale)
@@ -571,20 +675,26 @@ Scope {
                             Repeater {
                                 model: [
                                     { id: "vision", icon: "visibility", label: "Экран" },
-                                    { id: "qr", icon: "qr_code_scanner", label: "QR" },
-                                    { id: "walk", icon: "directions_walk", label: "Гулять" },
-                                    { id: "pet", icon: "favorite", label: "Погладить" }
+                                    { id: "voice", icon: brain.listening ? "stop_circle" : "mic", label: brain.listening ? "Стоп" : "Голос" },
+                                    { id: "pomodoro", icon: "timer", label: CompanionStore.pomodoroPhase === "idle" ? "Фокус" : "Стоп" },
+                                    { id: "walk", icon: "directions_walk", label: "Гулять" }
                                 ]
 
                                 delegate: Rectangle {
                                     id: chip
 
                                     required property var modelData
+                                    readonly property bool isActiveVoice: chip.modelData.id === "voice" && brain.listening
+                                    readonly property bool isActivePomo: chip.modelData.id === "pomodoro" && CompanionStore.pomodoroPhase !== "idle"
 
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: Math.round(28 * win.uiScale)
                                     radius: Math.round(10 * win.uiScale)
-                                    color: chipMa.containsMouse ? Qt.alpha(Colours.palette.m3primary, 0.28) : Qt.rgba(1, 1, 1, 0.08)
+                                    color: isActiveVoice
+                                        ? Qt.rgba(0.95, 0.28, 0.28, 0.38)
+                                        : (isActivePomo
+                                            ? Qt.rgba(0.98, 0.80, 0.08, 0.28)
+                                            : (chipMa.containsMouse ? Qt.alpha(Colours.palette.m3primary, 0.28) : Qt.rgba(1, 1, 1, 0.08)))
 
                                     RowLayout {
                                         anchors.centerIn: parent
@@ -592,7 +702,7 @@ Scope {
 
                                         MaterialIcon {
                                             text: chip.modelData.icon
-                                            color: chipMa.containsMouse ? Colours.palette.m3primary : Qt.rgba(1, 1, 1, 0.85)
+                                            color: chip.isActiveVoice ? "#f87171" : (chipMa.containsMouse ? Colours.palette.m3primary : Qt.rgba(1, 1, 1, 0.85))
                                             fontStyle: Tokens.font.icon.small
                                             fontScale: 0.78 * win.uiScale
                                         }
@@ -616,24 +726,25 @@ Scope {
                                                 brain.askVision(qsTr("Посмотри на мой экран и кратко опиши, что там происходит или помоги с тем, что видишь."));
                                                 return;
                                             }
+                                            if (chip.modelData.id === "voice") {
+                                                win.speechText = brain.listening ? qsTr("Распознаю речь...") : qsTr("🎤 Слушаю... нажми «Стоп», когда закончишь.");
+                                                brain.toggleVoice();
+                                                return;
+                                            }
+                                            if (chip.modelData.id === "pomodoro") {
+                                                if (CompanionStore.pomodoroPhase !== "idle") {
+                                                    win.speechText = brain.executeAction("pomodoro_stop");
+                                                } else {
+                                                    win.speechText = brain.executeAction("pomodoro:25");
+                                                }
+                                                return;
+                                            }
                                             if (chip.modelData.id === "walk") {
                                                 win.panelOpen = false;
                                                 win.triggerWalkNow();
                                                 win.showQuickToast(qsTr("Пошёл гулять! 🐾"), "excited");
                                                 return;
                                             }
-                                            if (chip.modelData.id === "pet") {
-                                                win.currentMood = "love";
-                                                avatar.triggerJoy();
-                                                moodResetTimer.restart();
-                                                win.speechText = qsTr("Мурр, приятно! ♥");
-                                                return;
-                                            }
-                                            const res = brain.executeAction(chip.modelData.id);
-                                            if (chip.modelData.id === "qr")
-                                                win.panelOpen = false;
-                                            else if (res)
-                                                win.speechText = res;
                                         }
                                     }
                                 }
@@ -769,7 +880,13 @@ Scope {
 
                         anchors.centerIn: parent
                         modelId: CompanionStore.model
-                        mood: win.fileDragHover ? "curious" : (brain.busy ? "thinking" : win.currentMood)
+                        mood: brain.listening
+                            ? "listening"
+                            : (win.fileDragHover
+                                ? "curious"
+                                : (brain.busy || brain.transcribing
+                                    ? "thinking"
+                                    : (CompanionStore.pomodoroPhase === "focus" ? "focus" : win.currentMood)))
                         walking: win.walking
                         facingDir: win.facingDir
                         playing: win.isPlaying

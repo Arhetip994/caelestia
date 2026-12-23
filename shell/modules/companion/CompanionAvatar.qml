@@ -11,7 +11,7 @@ Item {
     id: root
 
     property string modelId: "antigravity"
-    property string mood: "normal" // "normal" | "happy" | "love" | "excited" | "thinking" | "surprised" | "curious" | "sleepy" | "music" | "grumpy"
+    property string mood: "normal" // "normal" | "happy" | "love" | "excited" | "thinking" | "surprised" | "curious" | "sleepy" | "music" | "grumpy" | "listening" | "focus"
     property bool playing: false
     property bool walking: false
     property real facingDir: 0.0 // -1 left, 0 center, +1 right
@@ -26,9 +26,11 @@ Item {
     property real uiScale: 1.0
 
     readonly property string effectiveMood: {
+        if (mood === "listening")
+            return "listening";
         if (thinking || mood === "thinking")
             return "thinking";
-        if (mood === "love" || mood === "excited" || mood === "surprised" || mood === "curious" || mood === "grumpy")
+        if (mood === "love" || mood === "excited" || mood === "surprised" || mood === "curious" || mood === "grumpy" || mood === "focus")
             return mood;
         if (happy || happyBurst > 0.35 || mood === "happy")
             return "happy";
@@ -226,6 +228,20 @@ Item {
                     ctx.fill();
                 }
                 ctx.restore();
+            } else if (em === "listening") {
+                // Pulsing red/cyan voice recording wave rings
+                ctx.save();
+                for (let r = 0; r < 2; r++) {
+                    const lt = ((root.phase * 0.55 + r * 0.5) % 1.0);
+                    const rad = (22 + lt * 14) * s;
+                    const la = (1.0 - lt) * 0.72;
+                    ctx.strokeStyle = `rgba(248, 113, 113, ${la.toFixed(2)})`;
+                    ctx.lineWidth = 2.0 * s;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
             }
         }
 
@@ -347,6 +363,26 @@ Item {
                         ctx.fillStyle = fg;
                     }
                 }
+            }
+
+            // Cute sleek focus glasses during Pomodoro focus mode!
+            if (m === "focus") {
+                ctx.strokeStyle = "#fde047";
+                ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+                ctx.lineWidth = Math.max(1.3, 1.5 * s);
+                const gr = 4.4 * s;
+                for (let side = -1; side <= 1; side += 2) {
+                    const gx = cx + side * eyeSpread;
+                    ctx.beginPath();
+                    ctx.arc(gx, eyeY, gr, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                // Glasses bridge
+                ctx.beginPath();
+                ctx.moveTo(cx - eyeSpread + gr, eyeY);
+                ctx.lineTo(cx + eyeSpread - gr, eyeY);
+                ctx.stroke();
             }
             ctx.restore();
         }

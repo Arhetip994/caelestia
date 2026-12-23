@@ -71,6 +71,62 @@ Singleton {
     property bool hideInFullscreen: true
     property bool hideInGameMode: true
 
+    // Pomodoro Buddy state (shared between Pet, Sidebar Chat, and IPC)
+    property string pomodoroPhase: "idle" // "idle" | "focus" | "break"
+    property int pomodoroRemainingSec: 0
+    property int pomodoroFocusMinutes: 25
+    property int pomodoroBreakMinutes: 5
+    property int pomodoroCompletedSessions: 0
+
+    // Voice Push-to-Talk state
+    property string voiceLang: "ru-RU"
+    property string whisperApiKey: ""
+    property string whisperEndpoint: ""
+
+    signal pomodoroPhaseFinished(string finishedPhase, int completedSessions)
+
+    function formatPomodoroTime(): string {
+        const s = Math.max(0, pomodoroRemainingSec);
+        const mins = Math.floor(s / 60);
+        const secs = s % 60;
+        return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    }
+
+    function startPomodoro(focusMin, breakMin): void {
+        if (focusMin && focusMin > 0)
+            pomodoroFocusMinutes = Math.max(1, Math.min(120, Math.round(focusMin)));
+        if (breakMin && breakMin > 0)
+            pomodoroBreakMinutes = Math.max(1, Math.min(30, Math.round(breakMin)));
+        pomodoroPhase = "focus";
+        pomodoroRemainingSec = pomodoroFocusMinutes * 60;
+    }
+
+    function stopPomodoro(): void {
+        pomodoroPhase = "idle";
+        pomodoroRemainingSec = 0;
+    }
+
+    Timer {
+        id: pomodoroTickTimer
+        interval: 1000
+        repeat: true
+        running: root.pomodoroPhase !== "idle"
+        onTriggered: {
+            if (root.pomodoroRemainingSec > 1) {
+                root.pomodoroRemainingSec--;
+            } else if (root.pomodoroPhase === "focus") {
+                root.pomodoroCompletedSessions++;
+                root.pomodoroPhase = "break";
+                root.pomodoroRemainingSec = root.pomodoroBreakMinutes * 60;
+                root.pomodoroPhaseFinished("focus", root.pomodoroCompletedSessions);
+            } else if (root.pomodoroPhase === "break") {
+                root.pomodoroPhase = "idle";
+                root.pomodoroRemainingSec = 0;
+                root.pomodoroPhaseFinished("break", root.pomodoroCompletedSessions);
+            }
+        }
+    }
+
     // Cloud AI & OpenCode Agent configuration
     property string aiProvider: "opencode" // "opencode" | "gemini" | "openai" | "openrouter"
     property string aiModel: "xingchi/gpt-6.1-sol"

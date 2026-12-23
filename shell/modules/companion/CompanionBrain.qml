@@ -17,6 +17,8 @@ Item {
     property var regionSelector: null
     property string currentScreenName: ""
     property bool busy: false
+    property bool listening: false
+    property bool transcribing: false
     property string streamingPreview: ""
 
     property int _streamMsgIdx: -1
@@ -26,10 +28,99 @@ Item {
 
     readonly property var effectiveRegionSelector: regionSelector ?? ShellState.shellRoot?.regionSelector ?? null
     readonly property string backendScriptPath: Quickshell.shellPath("scripts/companion_ai.py")
+    readonly property string voiceScriptPath: Quickshell.shellPath("scripts/companion_voice.py")
+    readonly property string voiceWavPath: "/tmp/qs-companion-voice.wav"
 
     signal replied(string text)
     signal streamUpdated(string text)
     signal moodRequested(string mood)
+
+    function toggleVoice(): void {
+        if (transcribing || busy)
+            return;
+        if (listening)
+            stopVoice();
+        else
+            startVoice();
+    }
+
+    function startVoice(): void {
+        if (listening || transcribing || busy)
+            return;
+        listening = true;
+        moodRequested("listening");
+        voiceRecProc.command = ["bash", "-c", `rm -f '${root.voiceWavPath}' && exec pw-record --rate 16000 --channels 1 '${root.voiceWavPath}'`];
+        voiceRecProc.running = true;
+        voiceMaxTimer.restart();
+    }
+
+    function stopVoice(): void {
+        if (!listening)
+            return;
+        voiceMaxTimer.stop();
+        listening = false;
+        // Gracefully stop pw-record so WAV header is flushed cleanly
+        Quickshell.execDetached(["pkill", "-INT", "-f", `pw-record.*${root.voiceWavPath}`]);
+        voiceSttDelayTimer.restart();
+    }
+
+    Timer {
+        id: voiceMaxTimer
+        interval: 20000
+        repeat: false
+        onTriggered: root.stopVoice()
+    }
+
+    Timer {
+        id: voiceSttDelayTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            root.transcribing = true;
+            root.moodRequested("thinking");
+            voiceSttProc.collected = "";
+            voiceSttProc.command = [
+                "python3", "-u", root.voiceScriptPath,
+                root.voiceWavPath,
+                CompanionStore.voiceLang || "ru-RU",
+                CompanionStore.whisperApiKey || "",
+                CompanionStore.whisperEndpoint || ""
+            ];
+            voiceSttProc.running = true;
+        }
+    }
+
+    Process {
+        id: voiceRecProc
+    }
+
+    Process {
+        id: voiceSttProc
+
+        property string collected: ""
+
+        stdout: SplitParser {
+            onRead: line => { voiceSttProc.collected += line; }
+        }
+
+        onRunningChanged: {
+            if (!running) {
+                root.transcribing = false;
+                const raw = (voiceSttProc.collected || "").trim();
+                voiceSttProc.collected = "";
+                try {
+                    const res = JSON.parse(raw);
+                    if (res.ok && res.text) {
+                        root.submitPrompt(res.text);
+                    } else {
+                        root.emitLocalReply(res.error || qsTr("Речь не распознана."));
+                    }
+                } catch (e) {
+                    root.emitLocalReply(raw || qsTr("Ошибка распознавания речи."));
+                }
+            }
+        }
+    }
 
     function contextualGreeting(): string {
         const player = Players.active;
@@ -201,6 +292,17 @@ Item {
             moodRequested("curious");
             return qsTr("Хмм, что тут у нас?");
         }
+        if (act === "pomodoro") {
+            const mins = parseInt(arg, 10) || CompanionStore.pomodoroFocusMinutes || 25;
+            CompanionStore.startPomodoro(mins, CompanionStore.pomodoroBreakMinutes || 5);
+            moodRequested("focus");
+            return qsTr("🍅 Фокус-сессия на %1 мин запущена! Надеваю очки и не отвлекаю.").arg(mins);
+        }
+        if (act === "pomodoro_stop") {
+            CompanionStore.stopPomodoro();
+            moodRequested("normal");
+            return qsTr("Помодоро остановлен.");
+        }
         return "";
     }
 
@@ -282,6 +384,14 @@ Item {
             emitLocalReply(executeAction("sleep"));
             return;
         }
+        if (low === "/pomodoro" || low === "/focus" || low === "помодоро" || low === "фокус") {
+            emitLocalReply(executeAction("pomodoro:25"));
+            return;
+        }
+        if (low === "/pomodoro_stop" || low === "стоп помодоро") {
+            emitLocalReply(executeAction("pomodoro_stop"));
+            return;
+        }
 
         if (CompanionStore.aiReady) {
             // Auto-trigger Vision if user asks to look at the screen
@@ -357,7 +467,7 @@ Item {
             " [ACTION:volume:50] (громкость 0-100), [ACTION:mute] (выкл/вкл звук), [ACTION:timer:10] (таймер на N мин)," +
             " [ACTION:dnd:on] или [ACTION:dnd:off] (не беспокоить), [ACTION:open:konsole] (открыть приложение)," +
             " [ACTION:close:firefox] (закрыть приложение), [ACTION:find:имя] (найти файл)," +
-            " [ACTION:walk] (погулять по столу), [ACTION:stay] (остановиться), [ACTION:dance] (станцевать), [ACTION:love] (обрадоваться с сердечками), [ACTION:sleep] (подремать)." +
+            " [ACTION:walk] (погулять по столу), [ACTION:stay] (остановиться), [ACTION:dance] (станцевать), [ACTION:love] (обрадоваться с сердечками), [ACTION:sleep] (подремать), [ACTION:pomodoro:25] (запустить фокус-таймер Помодоро на N мин), [ACTION:pomodoro_stop] (остановить Помодоро)." +
             " Если для решения задачи лучше выполнить команду в терминале Linux, НЕ выдумывай её вывод — вместо этого добавь в конец тег [CMD:точная_команда], и пользователь сможет запустить её одной кнопкой подтверждения.";
 
         const recent = CompanionStore.chatHistory.slice(-9, -1).map(m => ({
