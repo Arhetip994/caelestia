@@ -30,6 +30,40 @@ PageBase {
     property bool testingConnection: false
     property string testStatusText: ""
     property bool testStatusOk: false
+    property string selectedOcProvider: "favorites"
+    property string modelSearchQuery: ""
+
+    readonly property var opencodeProviders: {
+        const set = {};
+        const out = ["favorites", "all"];
+        for (let i = 0; i < CompanionStore.opencodeModels.length; i++) {
+            const p = CompanionStore.opencodeModels[i].split("/")[0];
+            if (p && !set[p]) {
+                set[p] = true;
+                out.push(p);
+            }
+        }
+        return out;
+    }
+
+    readonly property var filteredOpencodeModels: {
+        const q = root.modelSearchQuery.trim().toLowerCase();
+        const all = CompanionStore.opencodeModels;
+        let base = all;
+        if (q.length > 0) {
+            base = all.filter(m => m.toLowerCase().indexOf(q) !== -1);
+        } else if (root.selectedOcProvider === "favorites") {
+            base = CompanionStore.favoriteModels.length > 0 ? CompanionStore.favoriteModels : all.slice(0, 12);
+        } else if (root.selectedOcProvider !== "all") {
+            base = all.filter(m => m.startsWith(root.selectedOcProvider + "/"));
+        }
+        return base.slice(0, 24);
+    }
+
+    Component.onCompleted: {
+        if (CompanionStore.opencodeModels.length === 0)
+            CompanionStore.refreshOpencodeModels();
+    }
 
     // Declared as property (PageBase disallows direct non-visual children)
     property Process testProc: Process {
@@ -419,8 +453,164 @@ PageBase {
                     text: CompanionStore.aiModel
                     placeholderText: text.length === 0 ? CompanionStore.providerInfo(CompanionStore.aiProvider).defaultModel : ""
                     onEditingFinished: {
-                        CompanionStore.aiModel = text.trim() || CompanionStore.providerInfo(CompanionStore.aiProvider).defaultModel;
-                        CompanionStore.save();
+                        CompanionStore.selectAiModel(text.trim() || CompanionStore.providerInfo(CompanionStore.aiProvider).defaultModel);
+                    }
+                }
+            }
+        }
+
+        // Visual searchable OpenCode Model Picker (provider chips + search + favorites)
+        ConnectedRect {
+            visible: CompanionStore.aiProvider === "opencode"
+            Layout.fillWidth: true
+            implicitHeight: ocPickerCol.implicitHeight + Tokens.padding.medium * 2
+
+            ColumnLayout {
+                id: ocPickerCol
+
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.largeIncreased
+                spacing: Tokens.spacing.small
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+
+                    StyledTextField {
+                        type: StyledTextField.Boxed
+                        Layout.fillWidth: true
+                        horizontalAlignment: TextInput.AlignLeft
+                        text: root.modelSearchQuery
+                        placeholderText: text.length === 0 ? qsTr("Быстрый поиск среди %1 моделей OpenCode...").arg(CompanionStore.opencodeModels.length) : ""
+                        onTextChanged: root.modelSearchQuery = text
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        radius: Tokens.rounding.small
+                        color: ocRefreshMa.containsMouse ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainer
+
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            text: CompanionStore.opencodeModelsLoading ? "hourglass_top" : "refresh"
+                            color: Colours.palette.m3onSurfaceVariant
+                            fontStyle: Tokens.font.icon.small
+                        }
+
+                        MouseArea {
+                            id: ocRefreshMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: CompanionStore.refreshOpencodeModels()
+                        }
+                    }
+                }
+
+                // Provider filter chips
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: root.opencodeProviders
+                        delegate: Rectangle {
+                            id: provChip
+
+                            required property string modelData
+                            readonly property bool active: root.selectedOcProvider === modelData && root.modelSearchQuery.length === 0
+
+                            width: provLabel.implicitWidth + 18
+                            height: 26
+                            radius: Tokens.rounding.full
+                            color: provChip.active
+                                ? Colours.palette.m3primary
+                                : (provChipMa.containsMouse ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainerHigh)
+
+                            StyledText {
+                                id: provLabel
+                                anchors.centerIn: parent
+                                text: provChip.modelData === "favorites" ? qsTr("★ Избранные")
+                                    : (provChip.modelData === "all" ? qsTr("Все") : provChip.modelData)
+                                font: Tokens.font.label.small
+                                color: provChip.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                            }
+
+                            MouseArea {
+                                id: provChipMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.modelSearchQuery = "";
+                                    root.selectedOcProvider = provChip.modelData;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Model buttons grid (1-click select + star favorite)
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: root.filteredOpencodeModels
+                        delegate: Rectangle {
+                            id: ocModChip
+
+                            required property string modelData
+                            readonly property bool selected: CompanionStore.aiModel === modelData
+                            readonly property bool fav: CompanionStore.isFavoriteModel(modelData)
+
+                            width: ocModRow.implicitWidth + 16
+                            height: 30
+                            radius: Tokens.rounding.small
+                            color: ocModChip.selected
+                                ? Colours.palette.m3primaryContainer
+                                : (ocModMa.containsMouse ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainerHigh)
+                            border.width: ocModChip.selected ? 1 : 0
+                            border.color: Colours.palette.m3primary
+
+                            MouseArea {
+                                id: ocModMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: CompanionStore.selectAiModel(ocModChip.modelData)
+                            }
+
+                            RowLayout {
+                                id: ocModRow
+                                anchors.centerIn: parent
+                                spacing: 5
+
+                                StyledText {
+                                    text: ocModChip.modelData
+                                    font: Tokens.font.label.small
+                                    color: ocModChip.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                                }
+
+                                MaterialIcon {
+                                    text: ocModChip.fav ? "star" : "star_outline"
+                                    fill: ocModChip.fav ? 1 : 0
+                                    color: ocModChip.fav ? "#fbbf24" : Colours.palette.m3onSurfaceVariant
+                                    fontStyle: Tokens.font.icon.small
+                                    fontScale: 0.8
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -4
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: CompanionStore.toggleFavoriteModel(ocModChip.modelData)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

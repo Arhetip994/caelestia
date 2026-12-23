@@ -17,6 +17,35 @@ Item {
     id: root
 
     readonly property bool busy: brain.busy
+    property bool modelPickerOpen: false
+    property string modelSearch: ""
+
+    readonly property var quickModelList: {
+        const q = root.modelSearch.trim().toLowerCase();
+        const all = CompanionStore.opencodeModels.length > 0
+            ? CompanionStore.opencodeModels
+            : CompanionStore.favoriteModels;
+        if (q.length > 0) {
+            return all.filter(m => m.toLowerCase().indexOf(q) !== -1).slice(0, 18);
+        }
+        // No search query: show favorites first, then recents, then first few available
+        const seen = {};
+        const out = [];
+        function addList(arr) {
+            for (let i = 0; i < arr.length; i++) {
+                const m = arr[i];
+                if (m && !seen[m]) {
+                    seen[m] = true;
+                    out.push(m);
+                }
+            }
+        }
+        addList(CompanionStore.favoriteModels);
+        addList(CompanionStore.recentModels);
+        if (out.length < 10)
+            addList(all.slice(0, 14));
+        return out.slice(0, 16);
+    }
 
     ServiceRef {
         service: root.visible ? Cpu : null
@@ -97,14 +126,55 @@ Item {
                         color: Colours.palette.m3onSurface
                     }
 
-                    StyledText {
+                    // Clickable model switcher pill
+                    Rectangle {
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: CompanionStore.aiReady
-                            ? qsTr("%1 · %2").arg(CompanionStore.providerInfo(CompanionStore.aiProvider).label).arg(CompanionStore.aiModel)
-                            : qsTr("Локальный режим · Укажи ключ в Nexus")
-                        font: Tokens.font.label.small
-                        color: CompanionStore.aiReady ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                        implicitHeight: modelPillRow.implicitHeight + 6
+                        radius: Tokens.rounding.small
+                        color: modelPillMa.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : "transparent"
+
+                        RowLayout {
+                            id: modelPillRow
+
+                            anchors.fill: parent
+                            anchors.leftMargin: 4
+                            anchors.rightMargin: 4
+                            spacing: 4
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: CompanionStore.aiReady
+                                    ? CompanionStore.aiModel
+                                    : qsTr("Локальный режим · Настрой в Nexus")
+                                font: Tokens.font.label.small
+                                color: CompanionStore.aiReady ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                            }
+
+                            MaterialIcon {
+                                visible: CompanionStore.aiProvider === "opencode"
+                                text: root.modelPickerOpen ? "expand_less" : "expand_more"
+                                color: Colours.palette.m3primary
+                                fontStyle: Tokens.font.icon.small
+                                fontScale: 0.85
+                            }
+                        }
+
+                        MouseArea {
+                            id: modelPillMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (CompanionStore.aiProvider === "opencode") {
+                                    root.modelPickerOpen = !root.modelPickerOpen;
+                                    if (root.modelPickerOpen && CompanionStore.opencodeModels.length === 0)
+                                        CompanionStore.refreshOpencodeModels();
+                                } else {
+                                    WindowFactory.create(null, { initialPageIdx: "utilities", initialSubPage: "ai" });
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -152,6 +222,168 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: CompanionStore.clearHistory()
+                    }
+                }
+            }
+        }
+
+        // Inline 1-click OpenCode Model Switcher Drawer
+        StyledRect {
+            visible: root.modelPickerOpen && CompanionStore.aiProvider === "opencode"
+            Layout.fillWidth: true
+            implicitHeight: Math.min(240, pickerCol.implicitHeight + 18)
+            radius: Tokens.rounding.large
+            color: Colours.tPalette.m3surfaceContainer
+            border.width: 1
+            border.color: Qt.alpha(Colours.palette.m3primary, 0.35)
+
+            ColumnLayout {
+                id: pickerCol
+
+                anchors.fill: parent
+                anchors.margins: 9
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    StyledRect {
+                        Layout.fillWidth: true
+                        implicitHeight: 30
+                        radius: Tokens.rounding.small
+                        color: Colours.tPalette.m3surfaceContainerHigh
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 6
+
+                            MaterialIcon {
+                                text: "search"
+                                color: Colours.palette.m3onSurfaceVariant
+                                fontStyle: Tokens.font.icon.small
+                                fontScale: 0.82
+                            }
+
+                            TextInput {
+                                id: sideModelSearch
+
+                                Layout.fillWidth: true
+                                color: Colours.palette.m3onSurface
+                                font: Tokens.font.label.small
+                                text: root.modelSearch
+                                clip: true
+                                onTextChanged: root.modelSearch = text
+
+                                Text {
+                                    anchors.fill: parent
+                                    verticalAlignment: Text.AlignVCenter
+                                    visible: !sideModelSearch.text && !sideModelSearch.activeFocus
+                                    text: qsTr("Поиск модели (%1)...").arg(CompanionStore.opencodeModels.length || "…")
+                                    color: Colours.palette.m3onSurfaceVariant
+                                    font: Tokens.font.label.small
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
+                        radius: Tokens.rounding.small
+                        color: refModMa.containsMouse ? Colours.tPalette.m3surfaceContainerHighest : Colours.tPalette.m3surfaceContainerHigh
+
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            text: CompanionStore.opencodeModelsLoading ? "hourglass_top" : "refresh"
+                            color: Colours.palette.m3onSurfaceVariant
+                            fontStyle: Tokens.font.icon.small
+                            fontScale: 0.85
+                        }
+
+                        MouseArea {
+                            id: refModMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: CompanionStore.refreshOpencodeModels()
+                        }
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(176, contentHeight)
+                    clip: true
+                    spacing: 3
+                    model: root.quickModelList
+
+                    delegate: Rectangle {
+                        id: mRow
+
+                        required property string modelData
+                        readonly property bool isSelected: CompanionStore.aiModel === modelData
+                        readonly property bool isFav: CompanionStore.isFavoriteModel(modelData)
+
+                        width: ListView.view.width
+                        height: 30
+                        radius: Tokens.rounding.small
+                        color: mRow.isSelected
+                            ? Colours.tPalette.m3primaryContainer
+                            : (mRowMa.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : "transparent")
+
+                        MouseArea {
+                            id: mRowMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                CompanionStore.selectAiModel(mRow.modelData);
+                                root.modelPickerOpen = false;
+                                root.modelSearch = "";
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 6
+                            spacing: 6
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: mRow.modelData
+                                font: Tokens.font.label.small
+                                color: mRow.isSelected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                radius: Tokens.rounding.full
+                                color: starMa.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    text: mRow.isFav ? "star" : "star_outline"
+                                    fill: mRow.isFav ? 1 : 0
+                                    color: mRow.isFav ? "#fbbf24" : Colours.palette.m3onSurfaceVariant
+                                    fontStyle: Tokens.font.icon.small
+                                    fontScale: 0.82
+                                }
+
+                                MouseArea {
+                                    id: starMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: CompanionStore.toggleFavoriteModel(mRow.modelData)
+                                }
+                            }
+                        }
                     }
                 }
             }

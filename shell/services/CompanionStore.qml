@@ -78,6 +78,14 @@ Singleton {
     property string opencodeSessionId: ""
     property bool opencodeAutoApprove: true
     property string opencodeWorkdir: "~"
+    property var opencodeModels: []
+    property bool opencodeModelsLoading: false
+    property var favoriteModels: [
+        "xingchi/gpt-6.1-sol",
+        "bansos/claude-opus-5.5",
+        "bansos/gemini-4-neon"
+    ]
+    property var recentModels: []
     property string personaPreset: "friendly"
     property string aiSystemPrompt: personaPresets[0].prompt
 
@@ -195,6 +203,69 @@ Singleton {
         save();
     }
 
+    function selectAiModel(modelId: string): void {
+        const clean = (modelId || "").trim();
+        if (!clean)
+            return;
+        aiModel = clean;
+        const nextRec = recentModels.filter(m => m !== clean);
+        nextRec.unshift(clean);
+        if (nextRec.length > 8)
+            nextRec.length = 8;
+        recentModels = nextRec;
+        save();
+    }
+
+    function isFavoriteModel(modelId: string): bool {
+        return favoriteModels.indexOf(modelId) !== -1;
+    }
+
+    function toggleFavoriteModel(modelId: string): void {
+        const clean = (modelId || "").trim();
+        if (!clean)
+            return;
+        const next = favoriteModels.slice();
+        const idx = next.indexOf(clean);
+        if (idx >= 0)
+            next.splice(idx, 1);
+        else
+            next.unshift(clean);
+        favoriteModels = next;
+        save();
+    }
+
+    function refreshOpencodeModels(): void {
+        if (opencodeModelsProc.running)
+            return;
+        opencodeModelsLoading = true;
+        opencodeModelsProc.collected = "";
+        opencodeModelsProc.running = true;
+    }
+
+    Process {
+        id: opencodeModelsProc
+
+        property string collected: ""
+
+        command: ["bash", "-c", "OC=$(command -v opencode || echo \"$HOME/.opencode/bin/opencode\"); [ -x \"$OC\" ] && \"$OC\" models 2>/dev/null || true"]
+        stdout: SplitParser {
+            onRead: line => {
+                const s = (line || "").trim();
+                if (s && s.indexOf("/") !== -1 && s.indexOf(" ") === -1)
+                    opencodeModelsProc.collected += s + "\n";
+            }
+        }
+        onRunningChanged: {
+            if (!running) {
+                root.opencodeModelsLoading = false;
+                const lines = opencodeModelsProc.collected.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+                if (lines.length > 0)
+                    root.opencodeModels = lines;
+                opencodeModelsProc.collected = "";
+            }
+        }
+    }
+
     function setEnabled(v: bool): void {
         enabled = v;
         save();
@@ -275,6 +346,8 @@ Singleton {
             opencodeSessionId: root.opencodeSessionId,
             opencodeAutoApprove: root.opencodeAutoApprove,
             opencodeWorkdir: root.opencodeWorkdir,
+            favoriteModels: root.favoriteModels,
+            recentModels: root.recentModels,
             personaPreset: root.personaPreset,
             aiSystemPrompt: root.aiSystemPrompt
         }, null, 2);
@@ -342,6 +415,10 @@ Singleton {
                         root.opencodeAutoApprove = data.opencodeAutoApprove;
                     if (typeof data.opencodeWorkdir === "string" && data.opencodeWorkdir.trim().length > 0)
                         root.opencodeWorkdir = data.opencodeWorkdir.trim();
+                    if (Array.isArray(data.favoriteModels))
+                        root.favoriteModels = data.favoriteModels.filter(x => typeof x === "string" && x.length > 0);
+                    if (Array.isArray(data.recentModels))
+                        root.recentModels = data.recentModels.filter(x => typeof x === "string" && x.length > 0);
                     if (typeof data.personaPreset === "string")
                         root.personaPreset = data.personaPreset;
                     if (typeof data.aiSystemPrompt === "string" && data.aiSystemPrompt.trim().length > 0)
