@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Caelestia.Config
 import qs.components
 import qs.components.controls
@@ -10,8 +11,7 @@ import qs.services
 import qs.modules.nexus.common
 import qs.modules.companion
 
-// Dedicated Nexus page for the Desktop Companion & AI Brain
-// (replaces the legacy multi-provider AI settings page).
+// Dedicated Nexus page for the Desktop Companion & Cloud AI Brain.
 PageBase {
     id: root
 
@@ -27,6 +27,65 @@ PageBase {
     }
 
     property bool showApiKey: false
+    property bool testingConnection: false
+    property string testStatusText: ""
+    property bool testStatusOk: false
+
+    // Declared as property (PageBase disallows direct non-visual children)
+    property Process testProc: Process {
+        property string out: ""
+
+        stdout: SplitParser {
+            onRead: line => {
+                root.testProc.out += line;
+            }
+        }
+
+        onRunningChanged: {
+            if (!running) {
+                root.testingConnection = false;
+                const raw = (root.testProc.out || "").trim();
+                root.testProc.out = "";
+                try {
+                    const res = JSON.parse(raw);
+                    if (res.ok) {
+                        root.testStatusOk = true;
+                        root.testStatusText = qsTr("Связь отличная! Ответ «%1» за %2 мс").arg(res.reply || "OK").arg(res.ms || 0);
+                    } else {
+                        root.testStatusOk = false;
+                        root.testStatusText = res.error || qsTr("Ошибка подключения");
+                    }
+                } catch (e) {
+                    root.testStatusOk = false;
+                    root.testStatusText = raw || qsTr("Не удалось проверить подключение");
+                }
+            }
+        }
+    }
+
+    function runConnectionTest(): void {
+        if (root.testingConnection)
+            return;
+        root.testingConnection = true;
+        root.testStatusText = qsTr("Проверяю подключение к %1...").arg(CompanionStore.providerInfo(CompanionStore.aiProvider).label);
+        root.testStatusOk = false;
+
+        const reqObj = {
+            mode: "test",
+            provider: CompanionStore.aiProvider || "gemini",
+            model: CompanionStore.aiModel || "gemini-2.5-flash",
+            apiKey: (CompanionStore.aiApiKey || "").trim(),
+            endpoint: (CompanionStore.aiEndpoint || "").trim()
+        };
+        const reqB64 = Qt.btoa(unescape(encodeURIComponent(JSON.stringify(reqObj))));
+        const scriptPath = Quickshell.shellPath("scripts/companion_ai.py");
+        root.testProc.out = "";
+        root.testProc.command = [
+            "bash", "-c",
+            `printf '%s' '${reqB64}' | base64 -d | python3 -u '${scriptPath}'`
+        ];
+        root.testProc.running = true;
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -61,6 +120,7 @@ PageBase {
 
                         anchors.centerIn: parent
                         modelId: CompanionStore.model
+                        mood: root.testingConnection ? "thinking" : "normal"
                         playing: true
                         audioLevel: 0.25
                         cpuLevel: 0.2
@@ -83,7 +143,7 @@ PageBase {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: CompanionStore.modelLabel(CompanionStore.model)
+                        text: CompanionStore.petName + " · " + CompanionStore.modelLabel(CompanionStore.model)
                         font: Tokens.font.title.medium
                         color: Colours.palette.m3onSurface
                     }
@@ -92,8 +152,8 @@ PageBase {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: CompanionStore.aiReady
-                            ? qsTr("ИИ-мозг подключён: %1 (%2)").arg(CompanionStore.providerInfo(CompanionStore.aiProvider).label).arg(CompanionStore.aiModel)
-                            : qsTr("Локальный режим (быстрые команды + QR). Укажи API-ключ ниже для живого ИИ-общения.")
+                            ? qsTr("Облачный ИИ активен: %1 (%2)").arg(CompanionStore.providerInfo(CompanionStore.aiProvider).label).arg(CompanionStore.aiModel)
+                            : qsTr("Локальный режим (быстрые команды + QR). Укажи API-ключ ниже для стриминга, Vision и агентских действий.")
                         font: NexusStyle.secondaryFont
                         color: CompanionStore.aiReady ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                     }
@@ -106,6 +166,60 @@ PageBase {
                         color: Colours.palette.m3onSurfaceVariant
                     }
                 }
+            }
+        }
+
+        SectionHeader {
+            text: qsTr("Имя и характер")
+        }
+
+        ConnectedRect {
+            first: true
+            last: true
+            Layout.fillWidth: true
+            implicitHeight: nameRow.implicitHeight + Tokens.padding.medium * 2
+
+            RowLayout {
+                id: nameRow
+
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.largeIncreased
+                spacing: Tokens.spacing.medium
+
+                StyledText {
+                    Layout.preferredWidth: 130
+                    text: qsTr("Имя компаньона")
+                    font: Tokens.font.body.small
+                    color: Colours.palette.m3onSurface
+                }
+
+                StyledTextField {
+                    type: StyledTextField.Boxed
+                    Layout.fillWidth: true
+                    horizontalAlignment: TextInput.AlignLeft
+                    text: CompanionStore.petName
+                    placeholderText: text.length === 0 ? qsTr("Антигравити") : ""
+                    onEditingFinished: CompanionStore.setPetName(text)
+                }
+            }
+        }
+
+        Repeater {
+            model: CompanionStore.personaPresets
+            delegate: RowButton {
+                required property var modelData
+                required property int index
+
+                Layout.fillWidth: true
+                first: index === 0
+                last: index === CompanionStore.personaPresets.length - 1
+                icon: modelData.icon
+                text: modelData.label
+                subtext: modelData.prompt
+                trailingIcon: CompanionStore.personaPreset === modelData.id ? "check" : ""
+                onClicked: CompanionStore.setPersonaPreset(modelData.id)
             }
         }
 
@@ -144,6 +258,18 @@ PageBase {
             subtext: qsTr("Плавающий анимированный питомец поверх окон с перетаскиванием и быстрыми действиями")
             checked: CompanionStore.enabled
             onToggled: CompanionStore.setEnabled(checked)
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: qsTr("Автономные микро-реакции")
+            subtext: qsTr("Короткие реакции на смену трека, высокий CPU и мягкий сон при простое")
+            enabled: CompanionStore.enabled
+            checked: CompanionStore.autonomousReactions
+            onToggled: {
+                CompanionStore.autonomousReactions = checked;
+                CompanionStore.save();
+            }
         }
 
         ToggleRow {
@@ -239,7 +365,7 @@ PageBase {
         }
 
         SectionHeader {
-            text: qsTr("Провайдер ИИ")
+            text: qsTr("Облачный провайдер ИИ")
         }
 
         Repeater {
@@ -251,19 +377,20 @@ PageBase {
                 Layout.fillWidth: true
                 first: index === 0
                 last: index === CompanionStore.availableProviders.length - 1
-                icon: modelData.id === "ollama" ? "dns" : "auto_awesome"
+                icon: modelData.id === "opencode" ? "terminal" : "auto_awesome"
                 text: modelData.label
-                subtext: qsTr("Модель по умолчанию: %1").arg(modelData.defaultModel)
+                subtext: modelData.id === "opencode"
+                    ? qsTr("Использует твои модели и инструменты OpenCode CLI (без отдельного ключа)")
+                    : qsTr("Модель по умолчанию: %1").arg(modelData.defaultModel)
                 trailingIcon: CompanionStore.aiProvider === modelData.id ? "check" : ""
                 onClicked: CompanionStore.setProvider(modelData.id)
             }
         }
 
         SectionHeader {
-            text: qsTr("Параметры подключения ИИ")
+            text: qsTr("Подключение и API-ключ")
         }
 
-        // Model name input
         ConnectedRect {
             first: true
             Layout.fillWidth: true
@@ -279,7 +406,7 @@ PageBase {
                 spacing: Tokens.spacing.medium
 
                 StyledText {
-                    Layout.preferredWidth: 120
+                    Layout.preferredWidth: 130
                     text: qsTr("Модель")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurface
@@ -290,7 +417,7 @@ PageBase {
                     Layout.fillWidth: true
                     horizontalAlignment: TextInput.AlignLeft
                     text: CompanionStore.aiModel
-                    placeholderText: CompanionStore.providerInfo(CompanionStore.aiProvider).defaultModel
+                    placeholderText: text.length === 0 ? CompanionStore.providerInfo(CompanionStore.aiProvider).defaultModel : ""
                     onEditingFinished: {
                         CompanionStore.aiModel = text.trim() || CompanionStore.providerInfo(CompanionStore.aiProvider).defaultModel;
                         CompanionStore.save();
@@ -299,9 +426,8 @@ PageBase {
             }
         }
 
-        // API key input (hidden for Ollama)
         ConnectedRect {
-            visible: CompanionStore.aiProvider !== "ollama"
+            visible: CompanionStore.aiProvider !== "opencode"
             Layout.fillWidth: true
             implicitHeight: keyRow.implicitHeight + Tokens.padding.medium * 2
 
@@ -315,7 +441,7 @@ PageBase {
                 spacing: Tokens.spacing.medium
 
                 StyledText {
-                    Layout.preferredWidth: 120
+                    Layout.preferredWidth: 130
                     text: qsTr("API-ключ")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurface
@@ -327,7 +453,7 @@ PageBase {
                     horizontalAlignment: TextInput.AlignLeft
                     echoMode: root.showApiKey ? TextInput.Normal : TextInput.Password
                     text: CompanionStore.aiApiKey
-                    placeholderText: qsTr("Вставь API-ключ провайдера...")
+                    placeholderText: text.length === 0 ? qsTr("Вставь API-ключ провайдера...") : ""
                     onEditingFinished: {
                         CompanionStore.aiApiKey = text.trim();
                         CompanionStore.save();
@@ -358,8 +484,8 @@ PageBase {
             }
         }
 
-        // Custom endpoint URL (optional)
         ConnectedRect {
+            visible: CompanionStore.aiProvider !== "opencode"
             Layout.fillWidth: true
             implicitHeight: endpointRow.implicitHeight + Tokens.padding.medium * 2
 
@@ -373,7 +499,7 @@ PageBase {
                 spacing: Tokens.spacing.medium
 
                 StyledText {
-                    Layout.preferredWidth: 120
+                    Layout.preferredWidth: 130
                     text: qsTr("URL эндпоинта")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurface
@@ -384,7 +510,7 @@ PageBase {
                     Layout.fillWidth: true
                     horizontalAlignment: TextInput.AlignLeft
                     text: CompanionStore.aiEndpoint
-                    placeholderText: CompanionStore.providerInfo(CompanionStore.aiProvider).defaultEndpoint || qsTr("По умолчанию (авто)")
+                    placeholderText: text.length === 0 ? (CompanionStore.providerInfo(CompanionStore.aiProvider).defaultEndpoint || qsTr("По умолчанию (авто)")) : ""
                     onEditingFinished: {
                         CompanionStore.aiEndpoint = text.trim();
                         CompanionStore.save();
@@ -393,9 +519,54 @@ PageBase {
             }
         }
 
-        // Persona / system prompt
         ConnectedRect {
-            last: true
+            visible: CompanionStore.aiProvider === "opencode"
+            Layout.fillWidth: true
+            implicitHeight: workdirRow.implicitHeight + Tokens.padding.medium * 2
+
+            RowLayout {
+                id: workdirRow
+
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.largeIncreased
+                spacing: Tokens.spacing.medium
+
+                StyledText {
+                    Layout.preferredWidth: 130
+                    text: qsTr("Рабочая папка")
+                    font: Tokens.font.body.small
+                    color: Colours.palette.m3onSurface
+                }
+
+                StyledTextField {
+                    type: StyledTextField.Boxed
+                    Layout.fillWidth: true
+                    horizontalAlignment: TextInput.AlignLeft
+                    text: CompanionStore.opencodeWorkdir
+                    placeholderText: text.length === 0 ? "~" : ""
+                    onEditingFinished: {
+                        CompanionStore.opencodeWorkdir = text.trim() || "~";
+                        CompanionStore.save();
+                    }
+                }
+            }
+        }
+
+        ToggleRow {
+            visible: CompanionStore.aiProvider === "opencode"
+            Layout.fillWidth: true
+            text: qsTr("Авто-подтверждение инструментов OpenCode (--auto)")
+            subtext: qsTr("Позволяет OpenCode сразу читать/править файлы и выполнять команды без ручного апрува")
+            checked: CompanionStore.opencodeAutoApprove
+            onToggled: {
+                CompanionStore.opencodeAutoApprove = checked;
+                CompanionStore.save();
+            }
+        }
+
+        ConnectedRect {
             Layout.fillWidth: true
             implicitHeight: promptCol.implicitHeight + Tokens.padding.medium * 2
 
@@ -409,7 +580,7 @@ PageBase {
                 spacing: Tokens.spacing.small
 
                 StyledText {
-                    text: qsTr("Характер компаньона (системный промпт)")
+                    text: qsTr("Свой системный промпт (редактируемый)")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurface
                 }
@@ -419,7 +590,7 @@ PageBase {
                     Layout.fillWidth: true
                     horizontalAlignment: TextInput.AlignLeft
                     text: CompanionStore.aiSystemPrompt
-                    placeholderText: qsTr("Опиши стиль общения компаньона...")
+                    placeholderText: text.length === 0 ? qsTr("Опиши стиль общения компаньона...") : ""
                     onEditingFinished: {
                         CompanionStore.aiSystemPrompt = text.trim();
                         CompanionStore.save();
@@ -430,12 +601,21 @@ PageBase {
 
         RowButton {
             Layout.fillWidth: true
+            last: true
+            icon: root.testingConnection ? "hourglass_top" : (root.testStatusOk ? "check_circle" : "wifi_tethering")
+            text: root.testingConnection ? qsTr("Проверяю связь...") : qsTr("Проверить связь с ИИ")
+            subtext: root.testStatusText || qsTr("Отправит короткий тестовый запрос и покажет задержку в мс")
+            onClicked: root.runConnectionTest()
+        }
+
+        RowButton {
+            Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.small
             first: true
             last: true
             icon: "delete_sweep"
             text: qsTr("Очистить историю чата компаньона")
-            subtext: qsTr("Сообщений в текущей сессии: %1").arg(CompanionStore.chatHistory.length)
+            subtext: qsTr("Сохранено на диске: %1 сообщ.").arg(CompanionStore.chatHistory.length)
             onClicked: CompanionStore.clearHistory()
         }
     }

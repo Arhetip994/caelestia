@@ -10,8 +10,9 @@ import qs.components.controls
 import qs.services
 import qs.modules.nexus
 
-// Full interactive Sidebar tab for the Desktop Companion & AI Brain.
-// Shares live conversation history and settings with the floating CompanionPet.
+// Full interactive Sidebar tab for the Desktop Companion & AI Agent.
+// Supports live token streaming, Vision screen capture, quick actions,
+// and interactive Safe Command Confirmation cards ([CMD:...]).
 Item {
     id: root
 
@@ -28,6 +29,7 @@ Item {
     CompanionBrain {
         id: brain
 
+        onStreamUpdated: Qt.callLater(() => chatList.positionViewAtEnd())
         onReplied: {
             headerAvatar.triggerJoy();
             Qt.callLater(() => chatList.positionViewAtEnd());
@@ -69,7 +71,7 @@ Item {
                         playing: root.visible
                         audioLevel: 0.18
                         cpuLevel: Math.max(0, Math.min(1, Cpu.percentage ?? 0))
-                        thinking: brain.busy
+                        mood: brain.busy ? "thinking" : "normal"
                         uiScale: 0.72
                     }
 
@@ -90,7 +92,7 @@ Item {
                     StyledText {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        text: CompanionStore.modelLabel(CompanionStore.model)
+                        text: CompanionStore.petName
                         font: Tokens.font.title.small
                         color: Colours.palette.m3onSurface
                     }
@@ -100,7 +102,7 @@ Item {
                         elide: Text.ElideRight
                         text: CompanionStore.aiReady
                             ? qsTr("%1 · %2").arg(CompanionStore.providerInfo(CompanionStore.aiProvider).label).arg(CompanionStore.aiModel)
-                            : qsTr("Локальный режим · Настрой ИИ в Nexus")
+                            : qsTr("Локальный режим · Укажи ключ в Nexus")
                         font: Tokens.font.label.small
                         color: CompanionStore.aiReady ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                     }
@@ -155,19 +157,19 @@ Item {
             }
         }
 
-        // Quick action chips row
+        // Quick action chips row (including Vision & Translate!)
         Flow {
             Layout.fillWidth: true
             spacing: Tokens.spacing.small
 
             Repeater {
                 model: [
-                    { id: "qr", icon: "qr_code_scanner", label: qsTr("Скан QR") },
-                    { id: "screenshot", icon: "screenshot_region", label: qsTr("Скриншот") },
+                    { id: "vision", icon: "visibility", label: qsTr("Экран") },
+                    { id: "qr", icon: "qr_code_scanner", label: qsTr("QR") },
+                    { id: "translate", icon: "translate", label: qsTr("Перевод") },
+                    { id: "screenshot", icon: "screenshot_region", label: qsTr("Скрин") },
                     { id: "wall", icon: "wallpaper", label: qsTr("Обои") },
-                    { id: "stats", icon: "monitoring", label: qsTr("Статус") },
-                    { id: "play", icon: "music_note", label: qsTr("Плей/Пауза") },
-                    { id: "model", icon: "autorenew", label: qsTr("Облик") }
+                    { id: "stats", icon: "monitoring", label: qsTr("Статус") }
                 ]
 
                 delegate: Rectangle {
@@ -175,8 +177,8 @@ Item {
 
                     required property var modelData
 
-                    width: chipRow.implicitWidth + 18
-                    height: 30
+                    width: chipRow.implicitWidth + 16
+                    height: 29
                     radius: Tokens.rounding.full
                     color: qChipMa.containsMouse ? Colours.tPalette.m3primaryContainer : Colours.tPalette.m3surfaceContainer
 
@@ -205,9 +207,17 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            if (qChip.modelData.id === "vision") {
+                                brain.askVision(qsTr("Посмотри на мой экран и кратко расскажи, что на нём, или помоги с тем, что видишь."));
+                                return;
+                            }
+                            if (qChip.modelData.id === "translate") {
+                                brain.executeAction("translate");
+                                return;
+                            }
                             const res = brain.executeAction(qChip.modelData.id);
                             if (res) {
-                                CompanionStore.pushMessage("assistant", res);
+                                CompanionStore.pushMessage("assistant", res, null);
                                 headerAvatar.triggerJoy();
                                 Qt.callLater(() => chatList.positionViewAtEnd());
                             }
@@ -236,7 +246,9 @@ Item {
                     id: msgWrap
 
                     required property var modelData
+                    required property int index
                     readonly property bool isUser: modelData.role === "user"
+                    readonly property bool hasCmd: Boolean(modelData.cmd && modelData.cmd.length > 0)
 
                     width: chatList.width
                     height: bubble.implicitHeight
@@ -246,8 +258,10 @@ Item {
 
                         anchors.right: msgWrap.isUser ? parent.right : undefined
                         anchors.left: msgWrap.isUser ? undefined : parent.left
-                        width: Math.min(parent.width * 0.86, Math.max(88, msgCol.implicitWidth + Tokens.padding.medium * 2))
-                        implicitHeight: msgCol.implicitHeight + Tokens.padding.small * 2 + 4
+                        width: msgWrap.hasCmd
+                            ? parent.width * 0.94
+                            : Math.min(parent.width * 0.88, Math.max(96, msgCol.implicitWidth + Tokens.padding.medium * 2))
+                        implicitHeight: msgCol.implicitHeight + Tokens.padding.small * 2 + 6
                         radius: Tokens.rounding.medium
                         color: msgWrap.isUser ? Colours.tPalette.m3primaryContainer : Colours.tPalette.m3surfaceContainer
 
@@ -255,15 +269,155 @@ Item {
                             id: msgCol
 
                             anchors.fill: parent
-                            anchors.margins: Tokens.padding.small + 2
-                            spacing: 3
+                            anchors.margins: Tokens.padding.small + 3
+                            spacing: 6
+
+                            // Vision attachment badge
+                            RowLayout {
+                                visible: Boolean(msgWrap.modelData.hasImage)
+                                spacing: 4
+
+                                MaterialIcon {
+                                    text: "visibility"
+                                    color: Colours.palette.m3onPrimaryContainer
+                                    fontStyle: Tokens.font.icon.small
+                                    fontScale: 0.78
+                                }
+
+                                StyledText {
+                                    text: qsTr("Снимок экрана прикреплён")
+                                    font: Tokens.font.label.small
+                                    color: Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.8)
+                                }
+                            }
 
                             StyledText {
                                 Layout.fillWidth: true
+                                visible: Boolean(msgWrap.modelData.text || msgWrap.modelData.streaming)
                                 wrapMode: Text.WordWrap
-                                text: msgWrap.modelData.text
+                                textFormat: msgWrap.isUser ? Text.PlainText : Text.MarkdownText
+                                text: msgWrap.modelData.text || (msgWrap.modelData.streaming ? qsTr("Печатает...") : "")
                                 font: Tokens.font.body.small
                                 color: msgWrap.isUser ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                                linkColor: Colours.palette.m3primary
+                                onLinkActivated: link => Qt.openUrlExternally(link)
+                            }
+
+                            // Safe shell command confirmation card
+                            StyledRect {
+                                visible: msgWrap.hasCmd
+                                Layout.fillWidth: true
+                                implicitHeight: cmdCardCol.implicitHeight + 16
+                                radius: Tokens.rounding.small
+                                color: Qt.rgba(0.03, 0.04, 0.06, 0.78)
+                                border.width: 1
+                                border.color: Qt.alpha(Colours.palette.m3primary, 0.35)
+
+                                ColumnLayout {
+                                    id: cmdCardCol
+
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    spacing: 6
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        MaterialIcon {
+                                            text: "terminal"
+                                            color: Colours.palette.m3primary
+                                            fontStyle: Tokens.font.icon.small
+                                            fontScale: 0.85
+                                        }
+
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.WrapAnywhere
+                                            text: msgWrap.modelData.cmd || ""
+                                            font.family: "monospace"
+                                            font.pixelSize: 11
+                                            color: "#e2e8f0"
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        visible: msgWrap.modelData.cmdStatus === "pending"
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 28
+                                            radius: Tokens.rounding.small
+                                            color: runCmdMa.containsMouse ? Qt.lighter(Colours.palette.m3primary, 1.08) : Colours.palette.m3primary
+
+                                            StyledText {
+                                                anchors.centerIn: parent
+                                                text: qsTr("Выполнить")
+                                                font.pixelSize: 12
+                                                font.weight: Font.Bold
+                                                color: Colours.palette.m3onPrimary
+                                            }
+
+                                            MouseArea {
+                                                id: runCmdMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: brain.runConfirmedCommand(msgWrap.index, msgWrap.modelData.cmd)
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 28
+                                            radius: Tokens.rounding.small
+                                            color: cancelCmdMa.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+
+                                            StyledText {
+                                                anchors.centerIn: parent
+                                                text: qsTr("Отмена")
+                                                font: Tokens.font.label.small
+                                                color: "#e2e8f0"
+                                            }
+
+                                            MouseArea {
+                                                id: cancelCmdMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: brain.cancelCommand(msgWrap.index)
+                                            }
+                                        }
+                                    }
+
+                                    StyledText {
+                                        visible: msgWrap.modelData.cmdStatus === "running"
+                                        text: qsTr("Выполняется...")
+                                        font: Tokens.font.label.small
+                                        color: Colours.palette.m3primary
+                                    }
+
+                                    StyledText {
+                                        visible: msgWrap.modelData.cmdStatus === "cancelled"
+                                        text: qsTr("Отменено пользователем")
+                                        font: Tokens.font.label.small
+                                        color: Qt.rgba(1, 1, 1, 0.52)
+                                    }
+
+                                    StyledText {
+                                        visible: msgWrap.modelData.cmdStatus === "done" && Boolean(msgWrap.modelData.cmdOutput)
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WrapAnywhere
+                                        maximumLineCount: 8
+                                        elide: Text.ElideRight
+                                        text: msgWrap.modelData.cmdOutput || ""
+                                        font.family: "monospace"
+                                        font.pixelSize: 11
+                                        color: "#a7f3d0"
+                                    }
+                                }
                             }
 
                             StyledText {
@@ -298,24 +452,15 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: CompanionStore.aiReady
-                        ? qsTr("Напиши любой вопрос или попроси выполнить действие — например, сменить обои или отсканировать QR.")
-                        : qsTr("Нажми любую быструю кнопку выше или добавь API-ключ в настройках (кнопка шестерёнки справа), чтобы подключить живой ИИ.")
+                        ? qsTr("Спроси что угодно, попроси открыть приложение, поставить таймер, перевести текст или нажми «Экран» для анализа картинки.")
+                        : qsTr("Нажми на шестерёнку справа, вставь свой API-ключ — и я смогу отвечать в реальном времени, видеть экран и управлять системой.")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                 }
             }
         }
 
-        // Thinking indicator
-        StyledText {
-            visible: brain.busy
-            Layout.fillWidth: true
-            text: qsTr("Компаньон думает...")
-            font: Tokens.font.label.small
-            color: Colours.palette.m3primary
-        }
-
-        // Input bar
+        // Input bar with Vision eye button + Send button
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 44
@@ -326,9 +471,36 @@ Item {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Tokens.padding.medium
+                anchors.leftMargin: 8
                 anchors.rightMargin: 6
                 spacing: Tokens.spacing.small
+
+                // Vision quick button (attach screen to prompt)
+                Rectangle {
+                    Layout.preferredWidth: 30
+                    Layout.preferredHeight: 30
+                    radius: Tokens.rounding.full
+                    color: visBtnMa.containsMouse ? Colours.tPalette.m3primaryContainer : "transparent"
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: "visibility"
+                        color: visBtnMa.containsMouse ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                        fontStyle: Tokens.font.icon.small
+                    }
+
+                    MouseArea {
+                        id: visBtnMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const q = chatInput.text.trim();
+                            chatInput.text = "";
+                            brain.askVision(q || qsTr("Посмотри на экран и кратко опиши, что там или помоги с проблемой."));
+                        }
+                    }
+                }
 
                 TextInput {
                     id: chatInput
@@ -344,7 +516,7 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         visible: !chatInput.text && !chatInput.activeFocus
                         text: CompanionStore.aiReady
-                            ? qsTr("Напиши компаньону...")
+                            ? qsTr("Напиши %1...").arg(CompanionStore.petName)
                             : qsTr("Введи команду (/qr, /wall, /stats)...")
                         color: Colours.palette.m3onSurfaceVariant
                         font: Tokens.font.body.small
@@ -366,7 +538,7 @@ Item {
 
                     MaterialIcon {
                         anchors.centerIn: parent
-                        text: "arrow_upward"
+                        text: brain.busy ? "hourglass_top" : "arrow_upward"
                         color: sendBtnMa.containsMouse ? Colours.palette.m3onPrimary : Colours.palette.m3onPrimaryContainer
                         fontStyle: Tokens.font.icon.small
                     }

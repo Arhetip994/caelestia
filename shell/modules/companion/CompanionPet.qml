@@ -14,7 +14,9 @@ import qs.components.controls
 import qs.services
 import qs.utils
 
-// Floating Desktop Electronic Companion Pet (Gemini Star / Antigravity / Cyber Cat / Plasma Orb).
+// Floating Desktop Electronic Companion Pet (Antigravity / Gemini Star / Cyber Cat / Plasma Orb).
+// Uses a full-screen click-through mask window so dragging the avatar never triggers
+// Wayland layer-shell margin feedback jitter (butter-smooth 200Hz dragging anywhere on screen!).
 // Zero idle RAM when disabled via CompanionStore.enabled.
 Scope {
     id: root
@@ -43,19 +45,19 @@ Scope {
         function cycleModel(): string {
             const label = CompanionStore.cycleModel();
             if (petLoader.item)
-                petLoader.item.showQuickToast(qsTr("Облик: %1").arg(label));
+                petLoader.item.showQuickToast(qsTr("Облик: %1").arg(label), "happy");
             return label;
         }
 
         function setModel(id: string): void {
             CompanionStore.setModel(id);
             if (petLoader.item)
-                petLoader.item.showQuickToast(qsTr("Облик: %1").arg(CompanionStore.modelLabel(id)));
+                petLoader.item.showQuickToast(qsTr("Облик: %1").arg(CompanionStore.modelLabel(id)), "happy");
         }
 
         function say(text: string): void {
             if (petLoader.item && text)
-                petLoader.item.showQuickToast(text);
+                petLoader.item.showQuickToast(text, "happy");
         }
     }
 
@@ -70,6 +72,7 @@ Scope {
                 readonly property real uiScale: Math.max(0.75, Math.min(1.5, CompanionStore.scale))
                 readonly property var player: Players.active
                 readonly property bool isPlaying: Boolean(player && player.playbackState === MprisPlaybackState.Playing)
+                readonly property string currentTrackTitle: (player && player.trackTitle) ? String(player.trackTitle) : ""
                 readonly property real audioLevel: {
                     if (!CompanionStore.reactToAudio || !isPlaying)
                         return 0.0;
@@ -89,17 +92,114 @@ Scope {
                 property bool panelOpen: false
                 property bool toastVisible: false
                 property string speechText: ""
+                property string currentMood: "normal" // "normal" | "happy" | "thinking" | "surprised" | "sleepy" | "music"
                 property bool dragging: false
-                property real dragStartX: 0
-                property real dragStartY: 0
-                property int dragStartMR: 0
-                property int dragStartMB: 0
+                property real dragAnchorX: 0
+                property real dragAnchorY: 0
+                property real dragAvatarStartX: 0
+                property real dragAvatarStartY: 0
 
-                function showQuickToast(msg: string): void {
+                // Autonomous reaction throttling
+                property string lastAnnouncedTrack: ""
+                property double lastTrackToastMs: 0
+                property int highCpuTicks: 0
+                property double lastCpuToastMs: 0
+
+                function wakeUp(): void {
+                    if (currentMood === "sleepy")
+                        currentMood = "normal";
+                    sleepTimer.restart();
+                }
+
+                function showQuickToast(msg: string, moodHint): void {
+                    wakeUp();
                     speechText = msg;
                     toastVisible = true;
+                    if (moodHint)
+                        currentMood = moodHint;
                     avatar.triggerJoy();
                     toastHideTimer.restart();
+                    moodResetTimer.restart();
+                }
+
+                // Compute avatar X/Y from saved margins (clamped safely inside screen)
+                function syncAvatarFromMargins(): void {
+                    if (dragging || win.width <= 0 || win.height <= 0)
+                        return;
+                    const maxX = Math.max(8, win.width - avatarHitBox.width - 8);
+                    const maxY = Math.max(8, win.height - avatarHitBox.height - 8);
+                    avatarHitBox.x = Math.max(8, Math.min(maxX, win.width - avatarHitBox.width - CompanionStore.marginRight));
+                    avatarHitBox.y = Math.max(8, Math.min(maxY, win.height - avatarHitBox.height - CompanionStore.marginBottom));
+                }
+
+                onWidthChanged: syncAvatarFromMargins()
+                onHeightChanged: syncAvatarFromMargins()
+                Component.onCompleted: {
+                    syncAvatarFromMargins();
+                    lastAnnouncedTrack = currentTrackTitle;
+                }
+
+                Connections {
+                    target: CompanionStore
+                    function onMarginRightChanged(): void { win.syncAvatarFromMargins(); }
+                    function onMarginBottomChanged(): void { win.syncAvatarFromMargins(); }
+                    function onScaleChanged(): void { Qt.callLater(() => win.syncAvatarFromMargins()); }
+                }
+
+                // Autonomous track reaction
+                onCurrentTrackTitleChanged: {
+                    if (!CompanionStore.autonomousReactions || !isPlaying || !currentTrackTitle)
+                        return;
+                    if (currentTrackTitle === lastAnnouncedTrack)
+                        return;
+                    lastAnnouncedTrack = currentTrackTitle;
+                    const now = Date.now();
+                    if (now - lastTrackToastMs < 45000 || win.panelOpen)
+                        return;
+                    lastTrackToastMs = now;
+                    showQuickToast(qsTr("🎵 %1").arg(currentTrackTitle), "music");
+                }
+
+                // Autonomous high-CPU reaction
+                Timer {
+                    interval: 2000
+                    repeat: true
+                    running: win.visible && CompanionStore.autonomousReactions && CompanionStore.reactToCpu
+                    onTriggered: {
+                        if (win.cpuLevel >= 0.85) {
+                            win.highCpuTicks++;
+                            const now = Date.now();
+                            if (win.highCpuTicks >= 3 && (now - win.lastCpuToastMs > 180000) && !win.panelOpen) {
+                                win.lastCpuToastMs = now;
+                                win.highCpuTicks = 0;
+                                win.showQuickToast(qsTr("CPU на %1%! Что-то тяжёлое крутится 🔥").arg(Math.round(win.cpuLevel * 100)), "surprised");
+                            }
+                        } else {
+                            win.highCpuTicks = 0;
+                        }
+                    }
+                }
+
+                // Idle sleepy timer (4 minutes of calm inactivity)
+                Timer {
+                    id: sleepTimer
+                    interval: 240000
+                    repeat: false
+                    running: win.visible && !win.panelOpen && !win.isPlaying
+                    onTriggered: {
+                        if (!win.panelOpen && !win.isPlaying && !avatarMa.containsMouse)
+                            win.currentMood = "sleepy";
+                    }
+                }
+
+                Timer {
+                    id: moodResetTimer
+                    interval: 4200
+                    repeat: false
+                    onTriggered: {
+                        if (!brain.busy && win.currentMood !== "sleepy")
+                            win.currentMood = "normal";
+                    }
                 }
 
                 ServiceRef {
@@ -119,6 +219,14 @@ Scope {
 
                     regionSelector: root.regionSelector
                     currentScreenName: win.screen?.name ?? ""
+                    onMoodRequested: m => {
+                        win.currentMood = m;
+                        if (m !== "thinking")
+                            moodResetTimer.restart();
+                    }
+                    onStreamUpdated: txt => {
+                        win.speechText = txt;
+                    }
                     onReplied: text => {
                         win.speechText = text;
                         avatar.triggerJoy();
@@ -127,7 +235,7 @@ Scope {
 
                 Timer {
                     id: toastHideTimer
-                    interval: 3400
+                    interval: 3600
                     repeat: false
                     onTriggered: win.toastVisible = false
                 }
@@ -140,34 +248,50 @@ Scope {
                 WlrLayershell.layer: WlrLayer.Top
                 WlrLayershell.exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.keyboardFocus: win.panelOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-                anchors.right: true
-                anchors.bottom: true
-                margins.right: CompanionStore.marginRight
-                margins.bottom: CompanionStore.marginBottom
+                anchors {
+                    top: true
+                    bottom: true
+                    left: true
+                    right: true
+                }
                 visible: !win.shouldHide
                 color: "transparent"
                 surfaceFormat.opaque: false
 
-                implicitWidth: Math.round(316 * win.uiScale)
-                implicitHeight: Math.round(280 * win.uiScale)
-
+                // Click-through everywhere except the avatar and open bubble/toast (and full screen only while actively dragging)
                 mask: Region {
+                    Region { item: win.dragging ? dragCatcher : null }
                     Region { item: avatarHitBox }
                     Region { item: speechCard.visible ? speechCard : null }
                     Region { item: miniToast.visible ? miniToast : null }
                 }
 
+                // Full-screen invisible drag catcher ONLY active while dragging (prevents losing pointer on fast flicks)
+                Item {
+                    id: dragCatcher
+                    anchors.fill: parent
+                    visible: win.dragging
+                }
+
+                // Smart positioning helpers for cards relative to avatarHitBox
+                readonly property bool placeCardBelow: avatarHitBox.y < Math.round(260 * win.uiScale)
+                readonly property real cardX: Math.max(12, Math.min(win.width - speechCard.width - 12, avatarHitBox.x + avatarHitBox.width - speechCard.width))
+                readonly property real cardY: placeCardBelow
+                    ? Math.min(win.height - speechCard.height - 12, avatarHitBox.y + avatarHitBox.height + Math.round(10 * win.uiScale))
+                    : Math.max(12, avatarHitBox.y - speechCard.height - Math.round(10 * win.uiScale))
+
                 // -------------------------------------------------------------
-                // MINI TOAST BUBBLE (on right-click model switch / IPC say)
+                // MINI TOAST BUBBLE (on right-click / autonomous reactions / IPC)
                 // -------------------------------------------------------------
                 Rectangle {
                     id: miniToast
 
-                    visible: win.toastVisible && !win.panelOpen
-                    anchors.right: parent.right
-                    anchors.bottom: avatarHitBox.top
-                    anchors.bottomMargin: Math.round(8 * win.uiScale)
-                    width: Math.min(parent.width, toastText.implicitWidth + Math.round(24 * win.uiScale))
+                    visible: win.toastVisible && !win.panelOpen && !win.dragging
+                    x: Math.max(12, Math.min(win.width - width - 12, avatarHitBox.x + avatarHitBox.width - width))
+                    y: win.placeCardBelow
+                        ? (avatarHitBox.y + avatarHitBox.height + Math.round(8 * win.uiScale))
+                        : Math.max(12, avatarHitBox.y - height - Math.round(8 * win.uiScale))
+                    width: Math.min(Math.round(280 * win.uiScale), toastText.implicitWidth + Math.round(24 * win.uiScale))
                     height: toastText.implicitHeight + Math.round(14 * win.uiScale)
                     radius: Math.round(14 * win.uiScale)
                     color: Qt.rgba(0.04, 0.05, 0.07, 0.92)
@@ -178,7 +302,7 @@ Scope {
                         id: toastText
 
                         anchors.centerIn: parent
-                        width: Math.min(implicitWidth, Math.round(260 * win.uiScale))
+                        width: Math.min(implicitWidth, Math.round(252 * win.uiScale))
                         wrapMode: Text.WordWrap
                         text: win.speechText
                         color: "#ffffff"
@@ -188,16 +312,15 @@ Scope {
                 }
 
                 // -------------------------------------------------------------
-                // INTERACTIVE SPEECH / ACTION / FUTURE AI CHAT CARD
+                // INTERACTIVE SPEECH / ACTION / STREAMING AI CARD
                 // -------------------------------------------------------------
                 Rectangle {
                     id: speechCard
 
-                    visible: win.panelOpen
-                    anchors.right: parent.right
-                    anchors.bottom: avatarHitBox.top
-                    anchors.bottomMargin: Math.round(10 * win.uiScale)
-                    width: Math.round(308 * win.uiScale)
+                    visible: win.panelOpen && !win.dragging
+                    x: win.cardX
+                    y: win.cardY
+                    width: Math.round(320 * win.uiScale)
                     height: cardCol.implicitHeight + Math.round(24 * win.uiScale)
                     radius: Math.round(22 * win.uiScale)
                     color: Qt.rgba(0.035, 0.04, 0.055, 0.95)
@@ -213,16 +336,16 @@ Scope {
                         anchors.margins: Math.round(12 * win.uiScale)
                         spacing: Math.round(9 * win.uiScale)
 
-                        // Header: Model name + switcher pill + close
+                        // Header: Pet name + model switcher pill + close
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: CompanionStore.modelLabel(CompanionStore.model)
+                                text: CompanionStore.petName
                                 color: Colours.palette.m3primary
-                                font.pixelSize: Math.round(11.5 * win.uiScale)
+                                font.pixelSize: Math.round(12 * win.uiScale)
                                 font.weight: Font.Bold
                                 elide: Text.ElideRight
                             }
@@ -289,27 +412,32 @@ Scope {
                             }
                         }
 
-                        // Speech reply area
+                        // Live streaming speech reply area
                         StyledText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            maximumLineCount: 4
+                            maximumLineCount: 6
                             elide: Text.ElideRight
-                            text: brain.busy ? qsTr("Думаю...") : (win.speechText || brain.contextualGreeting())
+                            textFormat: Text.MarkdownText
+                            text: (brain.busy && !win.speechText)
+                                ? qsTr("Думаю...")
+                                : (win.speechText || brain.contextualGreeting())
                             color: "#ffffff"
+                            linkColor: Colours.palette.m3primary
                             font.pixelSize: Math.round(12 * win.uiScale)
-                            lineHeight: 1.25
+                            lineHeight: 1.28
+                            onLinkActivated: link => Qt.openUrlExternally(link)
                         }
 
-                        // Quick action chips
+                        // Quick action chips (Vision / QR / Wall / CPU)
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Math.round(6 * win.uiScale)
 
                             Repeater {
                                 model: [
+                                    { id: "vision", icon: "visibility", label: "Экран" },
                                     { id: "qr", icon: "qr_code_scanner", label: "QR" },
-                                    { id: "screenshot", icon: "screenshot_region", label: "Скрин" },
                                     { id: "wall", icon: "wallpaper", label: "Обои" },
                                     { id: "stats", icon: "monitoring", label: "CPU" }
                                 ]
@@ -349,8 +477,13 @@ Scope {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
+                                            if (chip.modelData.id === "vision") {
+                                                win.speechText = "";
+                                                brain.askVision(qsTr("Посмотри на мой экран и кратко опиши, что там происходит или помоги с тем, что видишь."));
+                                                return;
+                                            }
                                             const res = brain.executeAction(chip.modelData.id);
-                                            if (chip.modelData.id === "qr" || chip.modelData.id === "screenshot")
+                                            if (chip.modelData.id === "qr")
                                                 win.panelOpen = false;
                                             else if (res)
                                                 win.speechText = res;
@@ -360,7 +493,7 @@ Scope {
                             }
                         }
 
-                        // Command / future AI chat input box
+                        // Command / AI chat input box
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.round(34 * win.uiScale)
@@ -388,9 +521,9 @@ Scope {
                                         anchors.fill: parent
                                         verticalAlignment: Text.AlignVCenter
                                         visible: !promptInput.text && !promptInput.activeFocus
-                                        text: CompanionStore.aiApiKey
-                                            ? qsTr("Спроси AI или введи команду...")
-                                            : qsTr("/qr, /wall, /stats (или AI-ключ)...")
+                                        text: CompanionStore.aiReady
+                                            ? qsTr("Спроси %1...").arg(CompanionStore.petName)
+                                            : qsTr("/qr, /wall, /stats (или API-ключ)...")
                                         color: Qt.rgba(1, 1, 1, 0.42)
                                         font.pixelSize: Math.round(11 * win.uiScale)
                                         elide: Text.ElideRight
@@ -399,6 +532,7 @@ Scope {
                                     Keys.onReturnPressed: {
                                         const q = promptInput.text;
                                         promptInput.text = "";
+                                        win.speechText = "";
                                         brain.submitPrompt(q);
                                     }
                                     Keys.onEscapePressed: win.panelOpen = false
@@ -412,7 +546,7 @@ Scope {
 
                                     MaterialIcon {
                                         anchors.centerIn: parent
-                                        text: "arrow_upward"
+                                        text: brain.busy ? "hourglass_top" : "arrow_upward"
                                         color: sendMa.containsMouse ? "#0b0d12" : "#ffffff"
                                         fontStyle: Tokens.font.icon.small
                                         fontScale: 0.78 * win.uiScale
@@ -426,6 +560,7 @@ Scope {
                                         onClicked: {
                                             const q = promptInput.text;
                                             promptInput.text = "";
+                                            win.speechText = "";
                                             brain.submitPrompt(q);
                                         }
                                     }
@@ -436,13 +571,11 @@ Scope {
                 }
 
                 // -------------------------------------------------------------
-                // FLOATING COMPANION AVATAR (CLICK / RIGHT-CLICK / DRAG)
+                // FLOATING COMPANION AVATAR (ZERO-JITTER DRAG / CLICK / RCLICK)
                 // -------------------------------------------------------------
                 Item {
                     id: avatarHitBox
 
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
                     width: avatar.implicitWidth
                     height: avatar.implicitHeight
 
@@ -451,6 +584,7 @@ Scope {
 
                         anchors.centerIn: parent
                         modelId: CompanionStore.model
+                        mood: brain.busy ? "thinking" : win.currentMood
                         playing: win.isPlaying
                         audioLevel: win.audioLevel
                         cpuLevel: win.cpuLevel
@@ -470,27 +604,32 @@ Scope {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: win.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
+                        onEntered: win.wakeUp()
+
                         onPressed: mouse => {
+                            win.wakeUp();
                             if (mouse.button === Qt.LeftButton) {
+                                const pt = avatarMa.mapToItem(win.contentItem, mouse.x, mouse.y);
                                 win.dragging = false;
-                                win.dragStartX = mouse.x;
-                                win.dragStartY = mouse.y;
-                                win.dragStartMR = CompanionStore.marginRight;
-                                win.dragStartMB = CompanionStore.marginBottom;
+                                win.dragAnchorX = pt.x;
+                                win.dragAnchorY = pt.y;
+                                win.dragAvatarStartX = avatarHitBox.x;
+                                win.dragAvatarStartY = avatarHitBox.y;
                             }
                         }
 
                         onPositionChanged: mouse => {
                             if (pressedButtons & Qt.LeftButton) {
-                                const dx = mouse.x - win.dragStartX;
-                                const dy = mouse.y - win.dragStartY;
+                                const pt = avatarMa.mapToItem(win.contentItem, mouse.x, mouse.y);
+                                const dx = pt.x - win.dragAnchorX;
+                                const dy = pt.y - win.dragAnchorY;
                                 if (!win.dragging && (Math.abs(dx) > 6 || Math.abs(dy) > 6))
                                     win.dragging = true;
                                 if (win.dragging) {
-                                    const maxW = Math.max(200, (win.screen?.width ?? 1920) - avatarHitBox.width - 16);
-                                    const maxH = Math.max(200, (win.screen?.height ?? 1080) - avatarHitBox.height - 16);
-                                    CompanionStore.marginRight = Math.max(8, Math.min(maxW, Math.round(CompanionStore.marginRight - dx)));
-                                    CompanionStore.marginBottom = Math.max(8, Math.min(maxH, Math.round(CompanionStore.marginBottom - dy)));
+                                    const maxX = Math.max(8, win.width - avatarHitBox.width - 8);
+                                    const maxY = Math.max(8, win.height - avatarHitBox.height - 8);
+                                    avatarHitBox.x = Math.max(8, Math.min(maxX, Math.round(win.dragAvatarStartX + dx)));
+                                    avatarHitBox.y = Math.max(8, Math.min(maxY, Math.round(win.dragAvatarStartY + dy)));
                                 }
                             }
                         }
@@ -499,7 +638,9 @@ Scope {
                             if (mouse.button === Qt.LeftButton) {
                                 if (win.dragging) {
                                     win.dragging = false;
-                                    CompanionStore.setMargins(CompanionStore.marginRight, CompanionStore.marginBottom);
+                                    const mr = Math.max(8, Math.round(win.width - avatarHitBox.width - avatarHitBox.x));
+                                    const mb = Math.max(8, Math.round(win.height - avatarHitBox.height - avatarHitBox.y));
+                                    CompanionStore.setMargins(mr, mb);
                                 } else {
                                     win.toastVisible = false;
                                     win.panelOpen = !win.panelOpen;
@@ -510,7 +651,7 @@ Scope {
                                 }
                             } else if (mouse.button === Qt.RightButton) {
                                 const label = CompanionStore.cycleModel();
-                                win.showQuickToast(qsTr("Облик: %1").arg(label));
+                                win.showQuickToast(qsTr("Облик: %1").arg(label), "happy");
                             }
                         }
                     }

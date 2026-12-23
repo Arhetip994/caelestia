@@ -5,10 +5,10 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import Caelestia.Config
+import Caelestia.Services
 import qs.services
 
-// Local brain + multi-provider LLM API bridge (Gemini / OpenAI / OpenRouter / Ollama)
-// shared by the Desktop Companion Pet and the Sidebar Companion tab.
+// Streaming + Vision + Tool-Calling AI Brain shared by CompanionPet and CompanionChatPanel.
 Item {
     id: root
 
@@ -17,10 +17,19 @@ Item {
     property var regionSelector: null
     property string currentScreenName: ""
     property bool busy: false
+    property string streamingPreview: ""
+
+    property int _streamMsgIdx: -1
+    property string _streamBuffer: ""
+    property string _pendingVisionPrompt: ""
+    property int _runningCmdMsgIdx: -1
 
     readonly property var effectiveRegionSelector: regionSelector ?? ShellState.shellRoot?.regionSelector ?? null
+    readonly property string backendScriptPath: Quickshell.shellPath("scripts/companion_ai.py")
 
     signal replied(string text)
+    signal streamUpdated(string text)
+    signal moodRequested(string mood)
 
     function contextualGreeting(): string {
         const player = Players.active;
@@ -38,26 +47,30 @@ Item {
         if (hour < 6)
             return qsTr("Ночной режим. Чем займёмся?");
         if (hour < 12)
-            return qsTr("Доброе утро! Готов к задачам.");
+            return qsTr("Доброе утро! Я %1, готов к задачам.").arg(CompanionStore.petName);
         if (hour < 18)
             return qsTr("На связи! Нажми кнопку или напиши мне.");
-        return qsTr("Добрый вечер! Могу отсканировать QR, сменить обои или поболтать.");
+        return qsTr("Добрый вечер! Могу посмотреть на экран, отсканировать QR или помочь с задачами.");
     }
 
-    function executeAction(actionId: string): string {
-        if (actionId === "qr") {
+    function executeAction(rawAction: string): string {
+        const parts = String(rawAction || "").split(":");
+        const act = (parts[0] || "").trim().toLowerCase();
+        const arg = parts.slice(1).join(":").trim();
+
+        if (act === "qr") {
             effectiveRegionSelector?.qr();
             return qsTr("Выделяй QR-код на экране!");
         }
-        if (actionId === "screenshot") {
+        if (act === "screenshot") {
             effectiveRegionSelector?.screenshot();
             return qsTr("Открываю выделение для скриншота.");
         }
-        if (actionId === "ocr") {
+        if (act === "ocr") {
             effectiveRegionSelector?.ocr();
             return qsTr("Выделяй текст для распознавания.");
         }
-        if (actionId === "wall") {
+        if (act === "wall") {
             const scr = root.currentScreenName || CompanionStore.screen;
             if (Wallpapers.hasSkwd && scr && scr !== "active")
                 Quickshell.execDetached(["skwd-helm", "random", "-o", scr]);
@@ -65,212 +78,419 @@ Item {
                 Wallpapers.random();
             return qsTr("Поставил свежие обои!");
         }
-        if (actionId === "play") {
+        if (act === "play") {
             if (Players.active) {
                 Players.active.togglePlaying();
                 return qsTr("Переключил воспроизведение.");
             }
             return qsTr("Активный плеер не найден.");
         }
-        if (actionId === "next") {
+        if (act === "next") {
             if (Players.active) {
                 Players.active.next();
                 return qsTr("Включил следующий трек.");
             }
             return qsTr("Активный плеер не найден.");
         }
-        if (actionId === "gamemode") {
+        if (act === "prev") {
+            if (Players.active) {
+                Players.active.previous();
+                return qsTr("Вернул предыдущий трек.");
+            }
+            return qsTr("Активный плеер не найден.");
+        }
+        if (act === "gamemode") {
             GameMode.enabled = !GameMode.enabled;
             return GameMode.enabled ? qsTr("Игровой режим включён!") : qsTr("Игровой режим выключен.");
         }
-        if (actionId === "model") {
+        if (act === "model") {
             const name = CompanionStore.cycleModel();
             return qsTr("Переключился на «%1»").arg(name);
         }
-        if (actionId === "stats") {
+        if (act === "stats") {
             const cpu = Math.round((Cpu.percentage ?? 0) * 100);
             const mem = Math.round((Memory.percentage ?? 0) * 100);
             return qsTr("CPU: %1% · RAM: %2%").arg(cpu).arg(mem);
         }
+        if (act === "volume") {
+            const num = parseInt(arg, 10);
+            if (!isNaN(num) && Audio.sink?.audio) {
+                const clamped = Math.max(0, Math.min(100, num));
+                Audio.sink.audio.volume = clamped / 100.0;
+                Audio.sink.audio.muted = false;
+                return qsTr("Громкость установлена на %1%.").arg(clamped);
+            }
+            return qsTr("Не удалось изменить громкость.");
+        }
+        if (act === "mute") {
+            if (Audio.sink?.audio) {
+                Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                return Audio.sink.audio.muted ? qsTr("Звук выключен.") : qsTr("Звук включён.");
+            }
+            return "";
+        }
+        if (act === "timer") {
+            const mins = Math.max(1, Math.min(240, parseInt(arg, 10) || 10));
+            Timers.start(mins * 60, qsTr("Таймер (%1 мин)").arg(mins));
+            return qsTr("Запустил таймер на %1 мин.").arg(mins);
+        }
+        if (act === "dnd") {
+            const wantOn = arg === "on" || arg === "1" || arg === "true" || (!arg && !Notifs.quiet);
+            Notifs.quiet = wantOn;
+            return wantOn ? qsTr("Режим «Не беспокоить» включён.") : qsTr("Режим «Не беспокоить» выключен.");
+        }
+        if (act === "open" && arg) {
+            // Safe app launcher (no shell metacharacters)
+            const safeApp = arg.replace(/[^a-zA-Z0-9._\-+:/ ]/g, "").trim();
+            if (safeApp) {
+                Quickshell.execDetached(["bash", "-c", `nohup ${safeApp} >/dev/null 2>&1 &`]);
+                return qsTr("Запускаю %1...").arg(safeApp);
+            }
+            return "";
+        }
+        if (act === "close" && arg) {
+            const safeProc = arg.replace(/[^a-zA-Z0-9._\-]/g, "").trim();
+            if (safeProc) {
+                Quickshell.execDetached(["pkill", "-TERM", "-i", safeProc]);
+                return qsTr("Отправил сигнал закрытия для %1.").arg(safeProc);
+            }
+            return "";
+        }
+        if (act === "find" && arg) {
+            const safeQ = arg.replace(/['"`$\\]/g, "").trim();
+            if (safeQ) {
+                findProc.command = ["bash", "-c", `find "$HOME" -maxdepth 4 -iname "*${safeQ}*" -not -path "*/.*" 2>/dev/null | head -n 6`];
+                findProc.running = true;
+                return qsTr("Ищу «%1»...").arg(safeQ);
+            }
+            return "";
+        }
+        if (act === "translate") {
+            translateProc.running = true;
+            return qsTr("Беру выделенный текст для перевода...");
+        }
+        if (act === "vision") {
+            askVision(arg || qsTr("Посмотри на экран и кратко опиши, что там происходит или помоги с тем, что видишь."));
+            return "";
+        }
         return "";
     }
 
-    function emitReply(text: string): void {
-        CompanionStore.pushMessage("assistant", text);
+    function emitLocalReply(text: string): void {
+        CompanionStore.pushMessage("assistant", text, null);
+        root.streamingPreview = text;
         replied(text);
     }
 
     function submitPrompt(rawInput: string): void {
         const text = (rawInput || "").trim();
-        if (!text)
+        if (!text || busy)
             return;
-        CompanionStore.pushMessage("user", text);
+        CompanionStore.pushMessage("user", text, null);
         const low = text.toLowerCase();
 
-        // Fast local slash/keyword commands (zero latency, work offline)
-        if (low === "/qr" || low === "qr" || low.includes("скан qr") || low.includes("qr код") || low.includes("qr-код")) {
-            emitReply(executeAction("qr"));
+        // Instant offline slash/keyword commands
+        if (low === "/qr" || low === "qr") {
+            emitLocalReply(executeAction("qr"));
             return;
         }
-        if (low === "/shot" || low === "скрин" || low === "скриншот") {
-            emitReply(executeAction("screenshot"));
+        if (low === "/shot") {
+            emitLocalReply(executeAction("screenshot"));
             return;
         }
-        if (low === "/ocr" || low === "ocr") {
-            emitReply(executeAction("ocr"));
+        if (low === "/ocr") {
+            emitLocalReply(executeAction("ocr"));
             return;
         }
-        if (low === "/wall" || low === "обои" || low.includes("смени обои")) {
-            emitReply(executeAction("wall"));
+        if (low === "/wall") {
+            emitLocalReply(executeAction("wall"));
             return;
         }
-        if (low === "/play" || low === "пауза" || low === "плей") {
-            emitReply(executeAction("play"));
+        if (low === "/play") {
+            emitLocalReply(executeAction("play"));
             return;
         }
-        if (low === "/next" || low === "следующий трек") {
-            emitReply(executeAction("next"));
+        if (low === "/next") {
+            emitLocalReply(executeAction("next"));
             return;
         }
-        if (low === "/game" || low === "игровой режим") {
-            emitReply(executeAction("gamemode"));
+        if (low === "/game") {
+            emitLocalReply(executeAction("gamemode"));
             return;
         }
-        if (low === "/model" || low === "смени облик") {
-            emitReply(executeAction("model"));
+        if (low === "/model") {
+            emitLocalReply(executeAction("model"));
             return;
         }
-        if (low === "/stats" || low === "статус" || low === "cpu") {
-            emitReply(executeAction("stats"));
+        if (low === "/stats") {
+            emitLocalReply(executeAction("stats"));
+            return;
+        }
+        if (low === "/vision" || low === "/screen") {
+            askVision(qsTr("Посмотри на мой экран и кратко расскажи, что на нём, или помоги, если видишь ошибку."));
+            return;
+        }
+        if (low === "/tr" || low === "/translate") {
+            translateProc.running = true;
             return;
         }
 
-        // If AI provider is ready (API key set or Ollama selected), call LLM
         if (CompanionStore.aiReady) {
-            askLlm(text);
+            // Auto-trigger Vision if user asks to look at the screen
+            if (low.includes("на экране") || low.includes("посмотри экран") || low.includes("что за ошибка") || low.includes("видишь на экране")) {
+                askVision(text, true);
+                return;
+            }
+            askLlm(text, "");
             return;
         }
 
-        // Friendly offline fallback + clear pointer to Nexus AI Companion settings
         if (low.includes("привет") || low.includes("ку") || low.includes("хай")) {
-            emitReply(qsTr("Привет! Я пока в локальном режиме — знаю /qr, /shot, /wall, /play, /stats, /model. Подключи API-ключ в Nexus → Компаньон и ИИ, и смогу общаться как живой ассистент!"));
+            emitLocalReply(qsTr("Привет! Я %1. Сейчас работаю в локальном режиме (/qr, /shot, /wall, /stats, /play). Добавь API-ключ в Nexus → Компаньон и ИИ, и я оживу на полную!").arg(CompanionStore.petName));
             return;
         }
-        emitReply(qsTr("Локальные команды: /qr · /shot · /wall · /play · /stats · /model. Чтобы я отвечал с ИИ и выполнял просьбы на обычном языке, добавь ключ в Nexus → Компаньон и ИИ."));
+        emitLocalReply(qsTr("Добавь API-ключ в Nexus → Компаньон и ИИ для живого ИИ и зрения. Локально доступны: /qr · /shot · /wall · /play · /stats · /model."));
     }
 
-    function askLlm(promptText: string): void {
+    function askVision(promptText: string, alreadyPushedUser): void {
         if (busy)
             return;
-        busy = true;
-        const provider = CompanionStore.aiProvider || "gemini";
-        const model = CompanionStore.aiModel || "gemini-2.5-flash";
-        const apiKey = (CompanionStore.aiApiKey || "").trim();
-        const endpoint = (CompanionStore.aiEndpoint || "").trim();
-        const customPersona = (CompanionStore.aiSystemPrompt || "").trim();
+        if (!CompanionStore.aiReady) {
+            emitLocalReply(qsTr("Для анализа экрана (Vision) нужен API-ключ в Nexus → Компаньон и ИИ."));
+            return;
+        }
+        const q = (promptText || "").trim() || qsTr("Посмотри на экран и объясни, что на нём.");
+        if (!alreadyPushedUser)
+            CompanionStore.pushMessage("user", q, { hasImage: true });
+        root._pendingVisionPrompt = q;
+        root.busy = true;
+        moodRequested("thinking");
+        visionCaptureProc.command = [
+            "bash", "-c",
+            "rm -f /tmp/qs-companion-vis.png /tmp/qs-companion-vis.jpg && " +
+            "spectacle -b -n -m -o /tmp/qs-companion-vis.png && " +
+            "magick /tmp/qs-companion-vis.png -resize '1280x1280>' -quality 82 /tmp/qs-companion-vis.jpg && " +
+            "rm -f /tmp/qs-companion-vis.png && echo OK"
+        ];
+        visionCaptureProc.running = true;
+    }
 
-        // Include last 6 turns for natural multi-turn dialogue
-        const recent = CompanionStore.chatHistory.slice(-7, -1).map(m => ({
+    function askLlm(promptText: string, imagePath: string): void {
+        root.busy = true;
+        moodRequested("thinking");
+
+        const persona = (CompanionStore.aiSystemPrompt || "").trim();
+        const toolsHint =
+            " Тебя зовут " + CompanionStore.petName + "." +
+            " Если пользователь просит выполнить действие на ПК, добавь в конец ответа ОДИН из тегов:" +
+            " [ACTION:qr] (скан QR), [ACTION:screenshot] (скриншот), [ACTION:ocr] (распознать текст)," +
+            " [ACTION:wall] (сменить обои), [ACTION:play] (плей/пауза), [ACTION:next] (след. трек), [ACTION:prev] (пред. трек)," +
+            " [ACTION:gamemode] (игровой режим), [ACTION:stats] (CPU/RAM), [ACTION:model] (сменить облик)," +
+            " [ACTION:volume:50] (громкость 0-100), [ACTION:mute] (выкл/вкл звук), [ACTION:timer:10] (таймер на N мин)," +
+            " [ACTION:dnd:on] или [ACTION:dnd:off] (не беспокоить), [ACTION:open:konsole] (открыть приложение)," +
+            " [ACTION:close:firefox] (закрыть приложение), [ACTION:find:имя] (найти файл)." +
+            " Если для решения задачи лучше выполнить команду в терминале Linux, НЕ выдумывай её вывод — вместо этого добавь в конец тег [CMD:точная_команда], и пользователь сможет запустить её одной кнопкой подтверждения.";
+
+        const recent = CompanionStore.chatHistory.slice(-9, -1).map(m => ({
             role: m.role === "user" ? "user" : "assistant",
-            text: m.text
+            text: m.text || ""
         }));
 
-        const pyScript = `
-import json, sys, urllib.request, urllib.error
+        const reqObj = {
+            mode: "chat",
+            provider: CompanionStore.aiProvider || "opencode",
+            model: CompanionStore.aiModel || "xingchi/gpt-6.1-sol",
+            apiKey: (CompanionStore.aiApiKey || "").trim(),
+            endpoint: (CompanionStore.aiEndpoint || "").trim(),
+            sessionId: CompanionStore.opencodeSessionId || "",
+            autoApprove: CompanionStore.opencodeAutoApprove,
+            workdir: CompanionStore.opencodeWorkdir || "~",
+            systemPrompt: persona + toolsHint,
+            history: recent,
+            prompt: promptText,
+            imagePath: imagePath || ""
+        };
 
-provider, model, api_key, endpoint, persona, history_json, prompt = sys.argv[1:8]
-actions_hint = (
-    " Если пользователь просит выполнить действие на ПК, добавь в конце ответа один из тегов: "
-    "[ACTION:qr] (скан QR), [ACTION:screenshot] (скриншот), [ACTION:ocr] (распознать текст), "
-    "[ACTION:wall] (случайные обои), [ACTION:play] (плей/пауза музыки), [ACTION:next] (след. трек), "
-    "[ACTION:gamemode] (игровой режим), [ACTION:stats] (статус CPU/RAM), [ACTION:model] (сменить облик)."
-)
-sys_prompt = (persona or "Ты дружелюбный компаньон на рабочем столе Linux.") + actions_hint
-history = json.loads(history_json) if history_json else []
+        root._streamBuffer = "";
+        root.streamingPreview = "";
+        root._streamMsgIdx = CompanionStore.startStreamingMessage();
 
-try:
-    if provider == "gemini":
-        url = endpoint or f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        contents = []
-        for h in history:
-            contents.append({
-                "role": "user" if h["role"] == "user" else "model",
-                "parts": [{"text": h["text"]}]
-            })
-        contents.append({"role": "user", "parts": [{"text": prompt}]})
-        payload = {
-            "system_instruction": {"parts": [{"text": sys_prompt}]},
-            "contents": contents
-        }
-        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        out = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-    elif provider == "ollama":
-        url = endpoint or "http://127.0.0.1:11434/api/chat"
-        msgs = [{"role": "system", "content": sys_prompt}]
-        for h in history:
-            msgs.append({"role": h["role"], "content": h["text"]})
-        msgs.append({"role": "user", "content": prompt})
-        payload = {"model": model, "messages": msgs, "stream": False}
-        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=35) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        out = data["message"]["content"].strip()
-    else:
-        default_url = "https://openrouter.ai/api/v1/chat/completions" if provider == "openrouter" else "https://api.openai.com/v1/chat/completions"
-        url = endpoint or default_url
-        msgs = [{"role": "system", "content": sys_prompt}]
-        for h in history:
-            msgs.append({"role": h["role"], "content": h["text"]})
-        msgs.append({"role": "user", "content": prompt})
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
-        if provider == "openrouter":
-            headers["HTTP-Referer"] = "https://github.com/Arhetip994/caelestia"
-            headers["X-Title"] = "Caelestia Companion"
-        payload = {"model": model, "messages": msgs}
-        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        out = data["choices"][0]["message"]["content"].strip()
-    print(out)
-except urllib.error.HTTPError as e:
-    err_body = e.read().decode("utf-8", errors="ignore")[:180]
-    print(f"Ошибка API ({e.code}): {err_body}")
-except Exception as e:
-    print(f"Ошибка подключения: {e}")
-`;
-        llmProc.command = ["python3", "-c", pyScript, provider, model, apiKey, endpoint, customPersona, JSON.stringify(recent), promptText];
+        const reqB64 = Qt.btoa(unescape(encodeURIComponent(JSON.stringify(reqObj))));
+        llmProc.command = [
+            "bash", "-c",
+            `printf '%s' '${reqB64}' | base64 -d | python3 -u '${root.backendScriptPath}'; rm -f /tmp/qs-companion-vis.jpg`
+        ];
         llmProc.running = true;
     }
 
+    function runConfirmedCommand(msgIdx: int, cmdStr: string): void {
+        if (!cmdStr || cmdProc.running)
+            return;
+        root._runningCmdMsgIdx = msgIdx;
+        CompanionStore.updateCommandStatus(msgIdx, "running", "");
+        cmdProc.collected = "";
+        cmdProc.command = ["bash", "-c", cmdStr + " 2>&1 | head -c 2400"];
+        cmdProc.running = true;
+    }
+
+    function cancelCommand(msgIdx: int): void {
+        CompanionStore.updateCommandStatus(msgIdx, "cancelled", "");
+    }
+
     Process {
-        id: llmProc
+        id: visionCaptureProc
+
+        property string out: ""
+
+        stdout: SplitParser {
+            onRead: line => { visionCaptureProc.out += line; }
+        }
+
+        onRunningChanged: {
+            if (!running) {
+                const ok = visionCaptureProc.out.indexOf("OK") !== -1;
+                visionCaptureProc.out = "";
+                const p = root._pendingVisionPrompt;
+                root._pendingVisionPrompt = "";
+                if (ok) {
+                    root.askLlm(p, "/tmp/qs-companion-vis.jpg");
+                } else {
+                    root.busy = false;
+                    root.emitLocalReply(qsTr("Не удалось снять экран для Vision."));
+                }
+            }
+        }
+    }
+
+    Process {
+        id: translateProc
+
+        property string clipText: ""
+
+        command: ["bash", "-c", "wl-paste --primary 2>/dev/null || wl-paste 2>/dev/null || true"]
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: chunk => { translateProc.clipText += chunk; }
+        }
+        onRunningChanged: {
+            if (!running) {
+                const t = translateProc.clipText.trim().slice(0, 1500);
+                translateProc.clipText = "";
+                if (!t) {
+                    root.emitLocalReply(qsTr("Буфер выделения пуст — сначала выдели текст."));
+                    return;
+                }
+                if (!CompanionStore.aiReady) {
+                    root.emitLocalReply(qsTr("Выделено: «%1». Для перевода нужен API-ключ.").arg(t.slice(0, 80)));
+                    return;
+                }
+                root.askLlm("Переведи этот текст (если он на английском — на русский, если на русском — на английский). Дай только чистый перевод:\n\n" + t, "");
+            }
+        }
+    }
+
+    Process {
+        id: findProc
+
+        property string found: ""
+
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: chunk => { findProc.found += chunk; }
+        }
+        onRunningChanged: {
+            if (!running) {
+                const out = findProc.found.trim();
+                findProc.found = "";
+                if (out)
+                    root.emitLocalReply(qsTr("Нашёл файлы:\n") + out);
+                else
+                    root.emitLocalReply(qsTr("Ничего не нашёл в домашней папке."));
+            }
+        }
+    }
+
+    Process {
+        id: cmdProc
 
         property string collected: ""
 
         stdout: SplitParser {
             splitMarker: ""
-            onRead: chunk => {
-                llmProc.collected += chunk;
+            onRead: chunk => { cmdProc.collected += chunk; }
+        }
+        onRunningChanged: {
+            if (!running && root._runningCmdMsgIdx >= 0) {
+                const out = (cmdProc.collected || "").trim() || qsTr("(выполнено без вывода)");
+                CompanionStore.updateCommandStatus(root._runningCmdMsgIdx, "done", out);
+                root._runningCmdMsgIdx = -1;
+                cmdProc.collected = "";
+            }
+        }
+    }
+
+    Process {
+        id: llmProc
+
+        stdout: SplitParser {
+            onRead: line => {
+                const s = (line || "").trim();
+                if (!s)
+                    return;
+                try {
+                    const evt = JSON.parse(s);
+                    if (evt.type === "session" && evt.sessionId) {
+                        CompanionStore.setOpencodeSessionId(evt.sessionId);
+                    } else if (evt.type === "status" && evt.text && !root._streamBuffer) {
+                        root.streamingPreview = evt.text;
+                        CompanionStore.updateStreamingMessage(root._streamMsgIdx, evt.text);
+                        root.streamUpdated(evt.text);
+                    } else if (evt.type === "delta" && evt.text) {
+                        root._streamBuffer += evt.text;
+                        // Hide incomplete tag brackets during live stream
+                        const cleanPreview = root._streamBuffer.replace(/\[(ACTION|CMD):[^\]]*\]?/gi, "").trim();
+                        root.streamingPreview = cleanPreview;
+                        CompanionStore.updateStreamingMessage(root._streamMsgIdx, cleanPreview);
+                        root.streamUpdated(cleanPreview);
+                    } else if (evt.type === "error" && evt.text) {
+                        root._streamBuffer = evt.text;
+                    }
+                } catch (e) {
+                    // ignore partial lines
+                }
             }
         }
 
         onRunningChanged: {
             if (!running) {
                 root.busy = false;
-                let answer = (llmProc.collected || "").trim();
-                llmProc.collected = "";
+                let answer = (root._streamBuffer || "").trim();
+                root._streamBuffer = "";
                 if (!answer)
                     answer = qsTr("Не получил ответ от ИИ.");
-                const actionMatch = answer.match(/\[ACTION:([a-z]+)\]/i);
-                if (actionMatch) {
-                    answer = answer.replace(/\[ACTION:[a-z]+\]/gi, "").trim();
-                    const actRes = root.executeAction(actionMatch[1].toLowerCase());
+
+                // Parse optional [CMD:...] safe confirmation tag
+                let pendingCmd = "";
+                const cmdMatch = answer.match(/\[CMD:([^\]]+)\]/i);
+                if (cmdMatch) {
+                    pendingCmd = cmdMatch[1].trim();
+                    answer = answer.replace(/\[CMD:[^\]]+\]/gi, "").trim();
+                }
+
+                // Parse optional [ACTION:...] tool tag
+                const actMatch = answer.match(/\[ACTION:([^\]]+)\]/i);
+                if (actMatch) {
+                    answer = answer.replace(/\[ACTION:[^\]]+\]/gi, "").trim();
+                    const actRes = root.executeAction(actMatch[1].trim());
                     if (!answer && actRes)
                         answer = actRes;
                 }
-                root.emitReply(answer);
+
+                CompanionStore.finalizeStreamingMessage(root._streamMsgIdx, answer, pendingCmd);
+                root._streamMsgIdx = -1;
+                root.streamingPreview = answer;
+                root.moodRequested("happy");
+                root.replied(answer);
             }
         }
     }

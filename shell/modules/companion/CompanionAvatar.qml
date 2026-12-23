@@ -10,7 +10,8 @@ import qs.services
 Item {
     id: root
 
-    property string modelId: "gemini"
+    property string modelId: "antigravity"
+    property string mood: "normal" // "normal" | "happy" | "thinking" | "surprised" | "sleepy" | "music"
     property bool playing: false
     property real audioLevel: 0.0
     property real cpuLevel: 0.1
@@ -22,6 +23,20 @@ Item {
     property color accentColor: Colours.palette.m3primary
     property real uiScale: 1.0
 
+    readonly property string effectiveMood: {
+        if (thinking || mood === "thinking")
+            return "thinking";
+        if (happy || happyBurst > 0.35 || mood === "happy")
+            return "happy";
+        if (mood === "surprised")
+            return "surprised";
+        if (mood === "sleepy" && !hovered && !playing)
+            return "sleepy";
+        if (playing || mood === "music")
+            return "music";
+        return "normal";
+    }
+
     property real phase: 0.0
     property real blinkAmt: 0.0
     property real happyBurst: 0.0
@@ -29,13 +44,17 @@ Item {
     implicitWidth: Math.round(74 * uiScale)
     implicitHeight: Math.round(74 * uiScale)
 
-    // Smooth animation loop: 25 FPS when active/hovered/playing, ~10 FPS when calm idle
+    // Smooth animation loop: 25 FPS when active/hovered/playing, ~10 FPS when calm idle, ~7 FPS when sleepy
     Timer {
-        interval: (root.playing || root.hovered || root.happy || root.thinking || root.cpuLevel > 0.45) ? 40 : 95
+        interval: (root.effectiveMood === "sleepy")
+            ? 145
+            : ((root.playing || root.hovered || root.happy || root.thinking || root.cpuLevel > 0.45) ? 40 : 95)
         repeat: true
         running: root.visible
         onTriggered: {
-            const speed = 0.075 + (root.cpuLevel * 0.12) + (root.playing ? 0.06 : 0) + (root.thinking ? 0.14 : 0);
+            const speed = (root.effectiveMood === "sleepy")
+                ? 0.045
+                : (0.075 + (root.cpuLevel * 0.12) + (root.playing ? 0.06 : 0) + (root.effectiveMood === "thinking" ? 0.14 : 0));
             root.phase = (root.phase + speed) % (Math.PI * 200);
             if (root.happyBurst > 0)
                 root.happyBurst = Math.max(0, root.happyBurst - 0.05);
@@ -67,6 +86,7 @@ Item {
     }
 
     onModelIdChanged: avatarCanvas.requestPaint()
+    onMoodChanged: avatarCanvas.requestPaint()
     onAccentColorChanged: avatarCanvas.requestPaint()
     onHappyChanged: {
         if (happy)
@@ -111,12 +131,28 @@ Item {
             } else {
                 drawPlasmaOrb(ctx, cx, cy, s, bassKick);
             }
+
+            // Floating zZz indicator when in sleepy mood
+            if (root.effectiveMood === "sleepy") {
+                ctx.save();
+                const zt = (root.phase * 0.35) % 1.0;
+                const zx = cx + 14 * s + zt * 6 * s;
+                const zy = cy - 14 * s - zt * 11 * s;
+                const za = Math.sin(zt * Math.PI) * 0.85;
+                ctx.fillStyle = `rgba(226, 232, 240, ${za.toFixed(2)})`;
+                ctx.font = `bold ${Math.round(10 * s)}px sans-serif`;
+                ctx.fillText("z", zx, zy);
+                ctx.font = `bold ${Math.round(8 * s)}px sans-serif`;
+                ctx.fillText("z", zx - 5 * s, zy + 5 * s);
+                ctx.restore();
+            }
         }
 
         function drawEyes(ctx, cx, cy, s, eyeSpread, eyeY, lightEyes) {
             const ox = root.lookX * 2.1 * s;
             const oy = root.lookY * 1.6 * s;
             const fg = lightEyes ? "#ffffff" : "#0b1020";
+            const m = root.effectiveMood;
 
             ctx.save();
             ctx.fillStyle = fg;
@@ -124,13 +160,39 @@ Item {
             ctx.lineCap = "round";
             ctx.lineWidth = Math.max(1.6, 2.0 * s);
 
-            if (root.happy || root.happyBurst > 0.35) {
+            if (m === "happy") {
                 // Happy ^ ^ eyes
                 for (let side = -1; side <= 1; side += 2) {
                     const ex = cx + side * eyeSpread + ox * 0.5;
                     ctx.beginPath();
                     ctx.arc(ex, eyeY + 1.5 * s, 3.0 * s, Math.PI * 1.15, Math.PI * 1.85);
                     ctx.stroke();
+                }
+            } else if (m === "sleepy") {
+                // Peaceful closed U U sleeping eyes
+                for (let side = -1; side <= 1; side += 2) {
+                    const ex = cx + side * eyeSpread;
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY - 0.8 * s, 2.7 * s, Math.PI * 0.15, Math.PI * 0.85);
+                    ctx.stroke();
+                }
+            } else if (m === "surprised") {
+                // Wide surprised O O eyes
+                for (let side = -1; side <= 1; side += 2) {
+                    const ex = cx + side * eyeSpread + ox * 0.4;
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY, 3.1 * s, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            } else if (m === "thinking") {
+                // Looking gently up-right while thinking
+                const tx = Math.sin(root.phase * 1.4) * 1.5 * s;
+                for (let side = -1; side <= 1; side += 2) {
+                    const ex = cx + side * eyeSpread + tx;
+                    const ey = eyeY - 1.4 * s;
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, 2.3 * s, 0, Math.PI * 2);
+                    ctx.fill();
                 }
             } else if (root.blinkAmt > 0.6) {
                 // Closed blink lines
